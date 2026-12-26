@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
 
 jobs:
@@ -37,35 +38,85 @@ jobs:
 
       - name: Prepare persistent APK signing key
         env:
-          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
-          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          ANDROID_SIGNING_BUNDLE: ${{ secrets.CAELUM_ANDROID_SIGNING_BUNDLE }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "$ANDROID_SIGNING_KEYSTORE_BASE64" || \
-                -z "$ANDROID_SIGNING_KEYSTORE_PASSWORD" || \
-                -z "$ANDROID_SIGNING_KEY_ALIAS" || \
-                -z "$ANDROID_SIGNING_KEY_PASSWORD" ]]; then
-            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-              echo "::error::Configure the four ANDROID_SIGNING_* repository secrets with the existing app signing keystore before publishing a release."
-              exit 1
-            fi
+          keystore="$RUNNER_TEMP/caelum-signing-key.jks"
+          umask 077
+          if [[ -z "$ANDROID_SIGNING_BUNDLE" && "$GITHUB_REF" != refs/tags/* ]]; then
             echo "::warning::No persistent signing key; this non-release build will use a temporary debug key."
             exit 0
           fi
-          keystore="$RUNNER_TEMP/caelum-signing-key.jks"
-          umask 077
-          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          echo "CAELUM_SIGNING_STORE_FILE=$keystore" >> "$GITHUB_ENV"
-          echo "CAELUM_SIGNING_STORE_PASSWORD=$ANDROID_SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "CAELUM_SIGNING_KEY_ALIAS=$ANDROID_SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "CAELUM_SIGNING_KEY_PASSWORD=$ANDROID_SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+          if [[ -z "$ANDROID_SIGNING_BUNDLE" ]]; then
+            store_password="$(openssl rand -hex 32)"
+            key_password="$(openssl rand -hex 32)"
+            key_alias="caelum-release"
+            keytool -genkeypair \
+              -keystore "$keystore" \
+              -storetype JKS \
+              -storepass "$store_password" \
+              -keypass "$key_password" \
+              -alias "$key_alias" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Caelum Android, O=Raghul-EDS"
+            keystore_base64="$(base64 --wrap=0 "$keystore")"
+            ANDROID_SIGNING_BUNDLE="$(KEYSTORE_BASE64="$keystore_base64" \
+              STORE_PASSWORD="$store_password" \
+              KEY_ALIAS="$key_alias" \
+              KEY_PASSWORD="$key_password" \
+              python3 -c 'import json,os; print(json.dumps({"keystore": os.environ["KEYSTORE_BASE64"], "storePassword": os.environ["STORE_PASSWORD"], "keyAlias": os.environ["KEY_ALIAS"], "keyPassword": os.environ["KEY_PASSWORD"]}))')"
+            printf '%s' "$ANDROID_SIGNING_BUNDLE" | gh secret set CAELUM_ANDROID_SIGNING_BUNDLE --repo "$GITHUB_REPOSITORY"
+            echo "::notice::Created and saved the persistent APK signing key for this and future releases."
+          fi
+
+          echo "::add-mask::$ANDROID_SIGNING_BUNDLE"
+          ANDROID_SIGNING_BUNDLE="$ANDROID_SIGNING_BUNDLE" python3 - "$GITHUB_ENV" "$keystore" <<'PY'
+          import base64
+          import json
+          import os
+          import sys
+
+          env_path, keystore_path = sys.argv[1:]
+          bundle = json.loads(os.environ["ANDROID_SIGNING_BUNDLE"])
+          required = ("keystore", "storePassword", "keyAlias", "keyPassword")
+          if any(not isinstance(bundle.get(name), str) or not bundle[name] or "\n" in bundle[name]
+                 for name in required):
+              raise SystemExit("Signing bundle is incomplete or invalid.")
+          with open(keystore_path, "wb") as keystore_file:
+              keystore_file.write(base64.b64decode(bundle["keystore"], validate=True))
+          with open(env_path, "a", encoding="utf-8") as env_file:
+              env_file.write(f"CAELUM_SIGNING_STORE_FILE={keystore_path}\n")
+              env_file.write(f"CAELUM_SIGNING_STORE_PASSWORD={bundle['storePassword']}\n")
+              env_file.write(f"CAELUM_SIGNING_KEY_ALIAS={bundle['keyAlias']}\n")
+              env_file.write(f"CAELUM_SIGNING_KEY_PASSWORD={bundle['keyPassword']}\n")
+          PY
+          keytool -list -keystore "$keystore" \
+            -storepass "$(python3 -c 'import json,sys; print(json.load(sys.stdin)[\"storePassword\"])' <<< "$ANDROID_SIGNING_BUNDLE")" \
+            -alias "$(python3 -c 'import json,sys; print(json.load(sys.stdin)[\"keyAlias\"])' <<< "$ANDROID_SIGNING_BUNDLE")" >/dev/null
 
       - name: Build debug APK
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Verify APK signature matches persistent key
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          tools="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
+          apk_fingerprint="$("$tools/apksigner" verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print tolower($2)}')"
+          key_fingerprint="$(keytool -list -v \
+            -keystore "$CAELUM_SIGNING_STORE_FILE" \
+            -storepass "$CAELUM_SIGNING_STORE_PASSWORD" \
+            -alias "$CAELUM_SIGNING_KEY_ALIAS" | awk -F': ' '/SHA256:/{gsub(/:/, "", $2); print tolower($2)}')"
+          test -n "$apk_fingerprint"
+          test "$apk_fingerprint" = "$key_fingerprint"
+          echo "APK signature matches the persistent signing key."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
