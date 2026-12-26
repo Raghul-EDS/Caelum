@@ -4,12 +4,22 @@ import android.content.Context;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 
-@Database(entities = {DraftEntity.class}, version = 1, exportSchema = false)
+@Database(entities = {DraftEntity.class, LocalLogEntity.class}, version = 2, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
     private static volatile AppDatabase INSTANCE;
 
+    private static final Migration MIGRATION_1_2 = new Migration(1, 2) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `app_logs` (`logId` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `jsonPayload` TEXT NOT NULL, `uploaded` INTEGER NOT NULL, PRIMARY KEY(`logId`))");
+        }
+    };
+
     public abstract DraftDao draftDao();
+    public abstract LocalLogDao localLogDao();
 
     public static AppDatabase getDatabase(final Context context) {
         if (INSTANCE == null) {
@@ -17,6 +27,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (INSTANCE == null) {
                     INSTANCE = Room.databaseBuilder(context.getApplicationContext(),
                             AppDatabase.class, "erp_database")
+                            .addMigrations(MIGRATION_1_2)
                             .build();
                 }
             }

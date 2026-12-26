@@ -13,6 +13,7 @@ public class CaelumApplication extends Application {
         
         // 1. Initialize Firebase with Persistence
         FirebaseDatabase.getInstance("https://caelum-erp-default-rtdb.asia-southeast1.firebasedatabase.app").setPersistenceEnabled(true);
+        Logger.initialize(this);
 
         // 2. Setup Global Crash Reporter
         final Thread.UncaughtExceptionHandler defaultHandler = Thread.getDefaultUncaughtExceptionHandler();

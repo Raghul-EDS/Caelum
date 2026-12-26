@@ -30,14 +30,18 @@ import com.rseeliyur.caelum.model.AppLog;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.FormatUtil;
+import com.rseeliyur.caelum.util.Logger;
 import com.rseeliyur.caelum.util.SessionManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class LogListFragment extends Fragment {
 
@@ -46,6 +50,8 @@ public class LogListFragment extends Fragment {
     private DatabaseReference logsRef;
     private ValueEventListener logsListener;
     private final List<AppLog> allLogs = new ArrayList<>();
+    private final List<AppLog> remoteLogs = new ArrayList<>();
+    private final List<AppLog> localLogs = new ArrayList<>();
     private String filterLevel = "ALL";
 
     @Nullable
@@ -62,6 +68,7 @@ public class LogListFragment extends Fragment {
         adapter = new LogAdapter(this::showLogDetails);
         binding.rvLogs.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvLogs.setAdapter(adapter);
+        Logger.syncPendingLogs();
 
         SessionManager sm = SessionManager.getInstance();
         String orgId = sm.getOrgId();
@@ -78,6 +85,7 @@ public class LogListFragment extends Fragment {
             int id = checkedIds.isEmpty() ? R.id.chip_all_logs : checkedIds.get(0);
             if (id == R.id.chip_errors) filterLevel = "ERROR";
             else if (id == R.id.chip_crashes) filterLevel = "CRASH";
+            else if (id == R.id.chip_cases) filterLevel = "CASE";
             else filterLevel = "ALL";
             applyFilters();
         });
@@ -86,9 +94,8 @@ public class LogListFragment extends Fragment {
 
         if (logsRef != null) {
             loadLogs();
-        } else {
-            binding.emptyLogs.setVisibility(View.VISIBLE);
         }
+        loadLocalLogs(orgId);
     }
 
     private void loadLogs() {
@@ -96,15 +103,14 @@ public class LogListFragment extends Fragment {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 if (binding == null) return;
-                allLogs.clear();
+                remoteLogs.clear();
                 for (DataSnapshot ds : snapshot.getChildren()) {
                     AppLog log = ds.getValue(AppLog.class);
                     if (log != null) {
-                        allLogs.add(log);
+                        remoteLogs.add(log);
                     }
                 }
-                Collections.sort(allLogs, (a, b) -> Long.compare(b.timestamp, a.timestamp));
-                applyFilters();
+                mergeAndApplyFilters();
             }
 
             @Override
@@ -117,7 +123,32 @@ public class LogListFragment extends Fragment {
         logsRef.limitToLast(300).addValueEventListener(logsListener);
     }
 
+    private void loadLocalLogs(String orgId) {
+        boolean isSuperAdmin = getActivity() instanceof SuperAdminActivity;
+        Logger.getLocalLogs(logs -> {
+            if (binding == null) return;
+            localLogs.clear();
+            for (AppLog log : logs) {
+                if (isSuperAdmin || (orgId != null && orgId.equals(log.orgId))) {
+                    localLogs.add(log);
+                }
+            }
+            mergeAndApplyFilters();
+        });
+    }
+
+    private void mergeAndApplyFilters() {
+        Map<String, AppLog> logsById = new LinkedHashMap<>();
+        for (AppLog log : remoteLogs) logsById.put(log.logId, log);
+        for (AppLog log : localLogs) logsById.put(log.logId, log);
+        allLogs.clear();
+        allLogs.addAll(logsById.values());
+        Collections.sort(allLogs, (a, b) -> Long.compare(b.timestamp, a.timestamp));
+        applyFilters();
+    }
+
     private void applyFilters() {
+        if (binding == null || adapter == null) return;
         List<AppLog> filtered = new ArrayList<>();
         for (AppLog log : allLogs) {
             if ("ALL".equals(filterLevel) || filterLevel.equals(log.level)) {
@@ -135,6 +166,9 @@ public class LogListFragment extends Fragment {
                 .setMessage("Time: " + FormatUtil.dateTime(log.timestamp) +
                         "\nUser: " + log.userName + " (" + log.userId + ")" +
                         "\nDevice: " + log.deviceModel + " (OS " + log.osVersion + ")" +
+                        "\nDevice ID: " + log.deviceId +
+                        "\nApp version: " + log.appVersion +
+                        "\nOrganization: " + log.orgId + " / Branch: " + log.branchId +
                         "\nMessage: " + log.message +
                         (log.stackTrace != null ? "\n\nStack Trace:\n" + log.stackTrace : ""))
                 .setPositiveButton(android.R.string.ok, null)
@@ -160,11 +194,13 @@ public class LogListFragment extends Fragment {
 
         try {
             File cachePath = new File(requireContext().getCacheDir(), "logs");
-            cachePath.mkdirs();
+            if (!cachePath.exists() && !cachePath.mkdirs()) {
+                throw new IOException("Unable to create log export directory");
+            }
             File logFile = new File(cachePath, "caelum_debug_logs_" + System.currentTimeMillis() + ".json");
-            FileOutputStream stream = new FileOutputStream(logFile);
-            stream.write(json.getBytes());
-            stream.close();
+            try (FileOutputStream stream = new FileOutputStream(logFile)) {
+                stream.write(json.getBytes(StandardCharsets.UTF_8));
+            }
 
             Uri contentUri = FileProvider.getUriForFile(requireContext(), "com.rseeliyur.caelum.fileprovider", logFile);
 
@@ -217,12 +253,14 @@ public class LogListFragment extends Fragment {
             holder.binding.tvLogTime.setText(FormatUtil.time(log.timestamp));
             holder.binding.tvLogMessage.setText(log.message);
             holder.binding.tvLogUser.setText(log.userName);
-            holder.binding.tvLogDevice.setText(log.deviceModel + " (OS " + log.osVersion + ")");
+            String deviceId = log.deviceId != null ? log.deviceId : "legacy device";
+            holder.binding.tvLogDevice.setText(log.deviceModel + " (OS " + log.osVersion + ") - " + deviceId);
 
             int color;
             switch (log.level) {
                 case "CRASH": color = R.color.caelum_danger; break;
                 case "ERROR": color = R.color.caelum_warning; break;
+                case "CASE": color = R.color.md_theme_primary; break;
                 case "INFO": color = R.color.caelum_success; break;
                 default: color = R.color.md_theme_primary; break;
             }

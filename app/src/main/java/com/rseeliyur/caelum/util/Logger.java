@@ -1,17 +1,50 @@
 package com.rseeliyur.caelum.util;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DatabaseReference;
+import com.google.gson.Gson;
+
 import com.rseeliyur.caelum.BuildConfig;
+import com.rseeliyur.caelum.db.AppDatabase;
+import com.rseeliyur.caelum.db.LocalLogEntity;
 import com.rseeliyur.caelum.model.AppLog;
 import com.rseeliyur.caelum.model.User;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 public class Logger {
+    private static final String TAG = "CaelumLogger";
+    private static final String DEVICE_PREFS = "caelum_diagnostics";
+    private static final String DEVICE_ID_KEY = "device_id";
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Set<String> uploadsInFlight = ConcurrentHashMap.newKeySet();
+    private static final Set<String> failedUploads = ConcurrentHashMap.newKeySet();
+    private static final Gson GSON = new Gson();
+    private static volatile Context appContext;
+
+    private Logger() {}
+
+    public static void initialize(Context context) {
+        appContext = context.getApplicationContext();
+    }
 
     public static void i(String tag, String message) {
         log("INFO", tag, message, null);
@@ -30,12 +63,52 @@ public class Logger {
     }
 
     public static void crash(String tag, Throwable throwable) {
-        log("CRASH", tag, throwable != null ? throwable.getMessage() : "Unknown Crash", throwable);
+        log("CRASH", tag, throwable != null ? throwable.getMessage() : "Unknown crash", throwable);
+    }
+
+    public static void reportCase(String tag, String description) {
+        reportCase(tag, description, null);
+    }
+
+    public static void reportCase(String tag, String description, Consumer<Boolean> callback) {
+        log("CASE", tag, description, null, callback);
+    }
+
+    public static void syncPendingLogs() {
+        EXECUTOR.execute(() -> {
+            failedUploads.clear();
+            syncPendingLogsInternal();
+        });
+    }
+
+    public static void getLocalLogs(Consumer<List<AppLog>> callback) {
+        Context context = appContext;
+        if (context == null) {
+            callback.accept(new ArrayList<>());
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            List<AppLog> logs = new ArrayList<>();
+            try {
+                for (LocalLogEntity entity : AppDatabase.getDatabase(context).localLogDao().getRecent()) {
+                    AppLog log = GSON.fromJson(entity.jsonPayload, AppLog.class);
+                    if (log != null) logs.add(log);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to read local logs", e);
+            }
+            new Handler(Looper.getMainLooper()).post(() -> callback.accept(logs));
+        });
     }
 
     private static void log(String level, String tag, String message, Throwable throwable) {
-        int priority = getPriority(level);
-        Log.println(priority, tag, message != null ? message : "No message");
+        log(level, tag, message, throwable, null);
+    }
+
+    private static void log(String level, String tag, String message, Throwable throwable,
+                            Consumer<Boolean> persistedCallback) {
+        String safeMessage = message != null ? message : "No message";
+        Log.println(getPriority(level), tag, safeMessage);
 
         String stackTrace = null;
         if (throwable != null) {
@@ -48,40 +121,145 @@ public class Logger {
 
         SessionManager sm = SessionManager.getInstance();
         User user = sm.getCurrentUser();
-        String orgId = sm.getOrgId();
-        String branchId = sm.getBranchId();
+        AppLog appLog = new AppLog(
+                newLogId(),
+                System.currentTimeMillis(),
+                level,
+                tag,
+                safeMessage,
+                stackTrace,
+                user != null ? user.uid : "unauthenticated",
+                user != null && user.name != null ? user.name : "Unknown",
+                Build.MODEL != null ? Build.MODEL : "Unknown device",
+                getDeviceId(),
+                Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "Unknown",
+                BuildConfig.VERSION_NAME,
+                sm.getOrgId() != null ? sm.getOrgId() : "platform",
+                sm.getBranchId() != null ? sm.getBranchId() : "none"
+        );
 
+        if ("CRASH".equals(level)) {
+            persistLocally(appLog);
+            syncPendingLogs();
+        } else {
+            EXECUTOR.execute(() -> {
+                boolean saved = persistLocally(appLog);
+                if (saved) syncPendingLogsInternal();
+                if (persistedCallback != null) {
+                    new Handler(Looper.getMainLooper()).post(() -> persistedCallback.accept(saved));
+                }
+            });
+        }
+    }
+
+    private static boolean persistLocally(AppLog log) {
+        Context context = appContext;
+        if (context == null) {
+            Log.e(TAG, "Logger was not initialized; diagnostic could not be saved locally");
+            return false;
+        }
         try {
-            DatabaseReference dbRef = FirebaseUtil.getDatabase().getReference();
-            String logId = dbRef.push().getKey();
-            if (logId == null) return;
+            AppDatabase database = AppDatabase.getDatabase(context);
+            database.localLogDao().insert(new LocalLogEntity(
+                    log.logId, log.timestamp, GSON.toJson(log), false));
+            database.localLogDao().trim();
+            return true;
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to save diagnostic locally", e);
+            return false;
+        }
+    }
 
-            AppLog appLog = new AppLog(
-                    logId,
-                    System.currentTimeMillis(),
-                    level,
-                    tag,
-                    message,
-                    stackTrace,
-                    user != null ? user.uid : "unauthenticated",
-                    user != null ? user.name : "Unknown",
-                    Build.MODEL,
-                    Build.VERSION.RELEASE,
-                    BuildConfig.VERSION_NAME,
-                    orgId != null ? orgId : "platform",
-                    branchId != null ? branchId : "none"
-            );
+    private static void syncPendingLogsInternal() {
+        Context context = appContext;
+        if (context == null || FirebaseAuth.getInstance().getCurrentUser() == null) return;
 
-            // Store in platform logs for super admin
-            dbRef.child(FirebasePaths.PLATFORM_LOGS).child(logId).setValue(appLog);
+        final List<LocalLogEntity> pending;
+        try {
+            pending = AppDatabase.getDatabase(context).localLogDao().getPending(new ArrayList<>(failedUploads));
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to load pending diagnostics", e);
+            return;
+        }
 
-            // Also store in org logs if applicable for org admins
-            if (orgId != null && !orgId.equals("platform")) {
-                dbRef.child(FirebasePaths.getOrgLogsPath(orgId)).child(logId).setValue(appLog);
+        for (LocalLogEntity entity : pending) {
+            if (uploadsInFlight.add(entity.logId)) {
+                AppLog log = GSON.fromJson(entity.jsonPayload, AppLog.class);
+                if (log == null) {
+                    uploadsInFlight.remove(entity.logId);
+                    continue;
+                }
+                upload(log);
+            }
+        }
+    }
+
+    private static void upload(AppLog log) {
+        try {
+            DatabaseReference root = FirebaseUtil.getDatabase().getReference();
+            List<DatabaseReference> destinations = new ArrayList<>();
+            destinations.add(root.child(FirebasePaths.PLATFORM_LOGS).child(log.logId));
+
+            String activeOrgId = SessionManager.getInstance().getOrgId();
+            if (log.orgId != null && !"platform".equals(log.orgId) && log.orgId.equals(activeOrgId)) {
+                destinations.add(root.child(FirebasePaths.getOrgLogsPath(log.orgId)).child(log.logId));
+            }
+
+            AtomicInteger remaining = new AtomicInteger(destinations.size());
+            AtomicBoolean succeeded = new AtomicBoolean(true);
+            for (DatabaseReference destination : destinations) {
+                destination.setValue(log, (error, reference) -> {
+                    if (error != null) {
+                        succeeded.set(false);
+                        failedUploads.add(log.logId);
+                        Log.w(TAG, "Failed to upload diagnostic " + log.logId + ": " + error.getMessage());
+                    }
+                    if (remaining.decrementAndGet() == 0) {
+                        EXECUTOR.execute(() -> {
+                            try {
+                                if (succeeded.get() && appContext != null) {
+                                    AppDatabase.getDatabase(appContext).localLogDao().markUploaded(log.logId);
+                                } else if (succeeded.get()) {
+                                    failedUploads.add(log.logId);
+                                }
+                            } catch (Exception e) {
+                                failedUploads.add(log.logId);
+                                Log.e(TAG, "Failed to mark diagnostic as uploaded", e);
+                            } finally {
+                                uploadsInFlight.remove(log.logId);
+                            }
+                            syncPendingLogsInternal();
+                        });
+                    }
+                });
             }
         } catch (Exception e) {
-            Log.e("Logger", "Failed to sync log to Firebase", e);
+            uploadsInFlight.remove(log.logId);
+            failedUploads.add(log.logId);
+            Log.e(TAG, "Failed to start diagnostic upload", e);
         }
+    }
+
+    private static String getDeviceId() {
+        Context context = appContext;
+        if (context == null) return "unknown";
+        SharedPreferences prefs = context.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE);
+        String deviceId = prefs.getString(DEVICE_ID_KEY, null);
+        if (deviceId == null) {
+            deviceId = UUID.randomUUID().toString();
+            prefs.edit().putString(DEVICE_ID_KEY, deviceId).apply();
+        }
+        return deviceId;
+    }
+
+    private static String newLogId() {
+        try {
+            String logId = FirebaseUtil.getDatabase().getReference().push().getKey();
+            if (logId != null) return logId;
+        } catch (Exception e) {
+            Log.w(TAG, "Could not create a Firebase log key; using a local identifier", e);
+        }
+        return UUID.randomUUID().toString();
     }
 
     private static int getPriority(String level) {
@@ -89,7 +267,8 @@ public class Logger {
             case "INFO": return Log.INFO;
             case "WARN": return Log.WARN;
             case "ERROR":
-            case "CRASH": return Log.ERROR;
+            case "CRASH":
+            case "CASE": return Log.ERROR;
             default: return Log.DEBUG;
         }
     }
