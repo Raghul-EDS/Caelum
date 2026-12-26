@@ -44,6 +44,7 @@
             android:background="@drawable/bg_badge_success"
             android:clickable="true"
             android:focusable="true"
+            android:maxLines="1"
             android:paddingHorizontal="10dp"
             android:paddingVertical="5dp"
             android:text="● Synced"

@@ -207,7 +207,7 @@
                         style="@style/TextAppearance.Caelum.KpiLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Net Cash Flow" />
+                        android:text="Sales less purchases" />
 
                     <TextView
                         android:id="@+id/tv_rpt_net_cash"
@@ -269,13 +269,13 @@
                     style="@style/TextAppearance.Caelum.SectionHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cash Flow Comparison" />
+                    android:text="Sales vs purchases" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="Revenue vs procurement volume"
+                    android:text="Posted sales revenue and purchase totals"
                     android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                     android:textColor="@color/caelum_text_secondary" />
 

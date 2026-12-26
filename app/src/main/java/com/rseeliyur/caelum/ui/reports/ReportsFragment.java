@@ -188,14 +188,23 @@ public class ReportsFragment extends Fragment {
     private void recomputeReport() {
         if (binding == null || getContext() == null) return;
 
-        long cutoff = selectedRangeDays < 0 ? 0 : System.currentTimeMillis() - (selectedRangeDays * 86_400_000L);
+        long cutoff = 0;
+        if (selectedRangeDays > 0) {
+            java.util.Calendar start = java.util.Calendar.getInstance();
+            start.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            start.set(java.util.Calendar.MINUTE, 0);
+            start.set(java.util.Calendar.SECOND, 0);
+            start.set(java.util.Calendar.MILLISECOND, 0);
+            start.add(java.util.Calendar.DAY_OF_YEAR, -(selectedRangeDays - 1));
+            cutoff = start.getTimeInMillis();
+        }
 
         double revenue = 0, purchases = 0;
         int saleCount = 0, purchaseCount = 0;
         Map<String, Double> productRevenue = new HashMap<>();
 
         for (Document doc : salesDocs) {
-            if ("VOIDED".equals(doc.status) || doc.date < cutoff) continue;
+            if (!"POSTED".equals(doc.status) || doc.date < cutoff) continue;
             revenue += doc.totalAmount;
             saleCount++;
             if (doc.lines != null) {
@@ -207,7 +216,7 @@ public class ReportsFragment extends Fragment {
         }
 
         for (Document doc : purchaseDocs) {
-            if ("VOIDED".equals(doc.status) || doc.date < cutoff) continue;
+            if (!"POSTED".equals(doc.status) || doc.date < cutoff) continue;
             purchases += doc.totalAmount;
             purchaseCount++;
         }
@@ -281,7 +290,7 @@ public class ReportsFragment extends Fragment {
         xAxis.setDrawGridLines(false);
         xAxis.setGranularity(1f);
         xAxis.setTextColor(textColor);
-        xAxis.setValueFormatter(new IndexAxisValueFormatter(new String[]{"Revenue", "Purchases", "Net Flow"}));
+        xAxis.setValueFormatter(new IndexAxisValueFormatter(new String[]{"Sales", "Purchases", "Difference"}));
 
         binding.chartComparison.getAxisLeft().setAxisMinimum(0f);
         binding.chartComparison.getAxisLeft().setTextColor(textColor);
@@ -400,7 +409,7 @@ public class ReportsFragment extends Fragment {
         rows.add(new String[]{"Sales Invoices Count", String.valueOf(lastSaleCount)});
         rows.add(new String[]{"Total Purchases", FormatUtil.currency(lastPurchases)});
         rows.add(new String[]{"Purchase Orders Count", String.valueOf(lastPurchaseCount)});
-        rows.add(new String[]{"Net Cash Flow", FormatUtil.currency(lastNetCash)});
+        rows.add(new String[]{"Sales less purchases", FormatUtil.currency(lastNetCash)});
         rows.add(new String[]{"Average Sale Value", FormatUtil.currency(lastAvgOrder)});
         rows.add(new String[]{"Current Inventory Valuation", FormatUtil.currency(lastInvValue)});
         new PdfPrintService().printSummaryReport(requireContext(), "Caelum Executive Report", rows);

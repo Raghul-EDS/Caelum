@@ -145,14 +145,31 @@ public class MainActivity extends AppCompatActivity {
                 .setView(input)
                 .setPositiveButton("Send Report", (d, w) -> {
                     String msg = input.getText() != null ? input.getText().toString().trim() : "";
-                    if (!msg.isEmpty()) {
-                        Logger.reportCase("UserReport", msg, saved -> {
-                            String result = saved
-                                    ? "Report saved on this device and will sync when connected."
-                                    : "Unable to save the report on this device.";
-                            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
-                        });
+                    if (msg.isEmpty()) {
+                        Toast.makeText(this, "Please describe the problem before sending.",
+                                Toast.LENGTH_SHORT).show();
+                        return;
                     }
+                    Toast.makeText(this, "Saving report…", Toast.LENGTH_SHORT).show();
+                    Logger.reportCase("UserReport", msg, result -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        String status;
+                        switch (result) {
+                            case SAVED_LOCALLY:
+                                status = "Report saved on this device. Sending to the admin database…";
+                                break;
+                            case SENT_TO_DATABASE:
+                                status = "Report sent to the admin database.";
+                                break;
+                            case QUEUED_FOR_RETRY:
+                                status = "Report is saved on this device but not synced. Open Logs or retry when online.";
+                                break;
+                            default:
+                                status = "Report could not be saved. Please try again.";
+                                break;
+                        }
+                        Toast.makeText(this, status, Toast.LENGTH_LONG).show();
+                    });
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

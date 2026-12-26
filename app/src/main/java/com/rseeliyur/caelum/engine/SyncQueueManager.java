@@ -1,8 +1,12 @@
 package com.rseeliyur.caelum.engine;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -19,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import androidx.annotation.NonNull;
 
 /**
  * Offline-first batched background sync queue backed by Room (AppDatabase / DraftEntity).
@@ -28,6 +33,7 @@ import java.util.concurrent.Executors;
  */
 public class SyncQueueManager {
 
+    private static final String TAG = "SyncQueueManager";
     private static final String TYPE_QUEUE_SALE = "QUEUE_SALE";
     private static final String TYPE_QUEUE_PURCHASE = "QUEUE_PURCHASE";
     private static final long IDLE_DEBOUNCE_MS = 3500L;
@@ -36,17 +42,19 @@ public class SyncQueueManager {
 
     private final DraftDao draftDao;
     private final PostingEngine postingEngine;
+    private final Context appContext;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private final MutableLiveData<Integer> pendingCount = new MutableLiveData<>(0);
+    private final MutableLiveData<Integer> pendingCount = new MutableLiveData<>(-1);
     private final MutableLiveData<Boolean> isSyncing = new MutableLiveData<>(false);
     private final MutableLiveData<String> lastSyncMessage = new MutableLiveData<>();
 
-    private boolean flushing = false;
-    private String lastOrgId;
-    private String lastBranchId;
-    private String lastUserId;
+    private volatile boolean flushing = false;
+    private volatile String lastFailureReason;
+    private volatile String lastOrgId;
+    private volatile String lastBranchId;
+    private volatile String lastUserId;
 
     private final Runnable autoFlushRunnable = () -> {
         if (lastOrgId != null && lastBranchId != null) {
@@ -55,7 +63,8 @@ public class SyncQueueManager {
     };
 
     private SyncQueueManager(Context context) {
-        this.draftDao = AppDatabase.getDatabase(context.getApplicationContext()).draftDao();
+        appContext = context.getApplicationContext();
+        this.draftDao = AppDatabase.getDatabase(appContext).draftDao();
         this.postingEngine = new PostingEngine();
         refreshCountAsync();
     }
@@ -71,8 +80,19 @@ public class SyncQueueManager {
     public LiveData<Boolean> getIsSyncing() { return isSyncing; }
     public LiveData<String> getLastSyncMessage() { return lastSyncMessage; }
 
-    public void enqueueDocument(Document doc, String orgId, String branchId, String userId) {
-        if (doc == null || doc.docId == null) return;
+    public interface EnqueueCallback {
+        void onSavedLocally();
+        void onError(@NonNull String message);
+    }
+
+    public void enqueueDocument(Document doc, String orgId, String branchId, String userId,
+                                EnqueueCallback callback) {
+        if (doc == null || doc.docId == null || doc.docId.isEmpty()) {
+            if (callback != null) {
+                mainHandler.post(() -> callback.onError("Transaction details are incomplete."));
+            }
+            return;
+        }
         this.lastOrgId = orgId;
         this.lastBranchId = branchId;
         this.lastUserId = userId;
@@ -81,11 +101,26 @@ public class SyncQueueManager {
         String json = serializeDoc(doc, orgId, branchId, userId);
 
         ioExecutor.execute(() -> {
-            draftDao.insertDraft(new DraftEntity(doc.docId, queueType, json, System.currentTimeMillis()));
-            updatePendingCount();
-            // Schedule debounced background sync after idle window
-            mainHandler.removeCallbacks(autoFlushRunnable);
-            mainHandler.postDelayed(autoFlushRunnable, IDLE_DEBOUNCE_MS);
+            try {
+                draftDao.insertDraft(new DraftEntity(doc.docId, queueType, json, System.currentTimeMillis()));
+            } catch (RuntimeException e) {
+                String message = e.getMessage() != null ? e.getMessage() : "Could not save this transaction on the device.";
+                mainHandler.post(() -> {
+                    lastSyncMessage.setValue("Local save failed: " + message);
+                    if (callback != null) callback.onError(message);
+                });
+                return;
+            }
+            try {
+                updatePendingCount();
+            } catch (RuntimeException e) {
+                lastSyncMessage.postValue("Saved locally; pending count could not refresh.");
+            }
+            mainHandler.post(() -> {
+                if (callback != null) callback.onSavedLocally();
+                mainHandler.removeCallbacks(autoFlushRunnable);
+                mainHandler.postDelayed(autoFlushRunnable, IDLE_DEBOUNCE_MS);
+            });
         });
     }
 
@@ -97,22 +132,39 @@ public class SyncQueueManager {
 
         if (flushing) return;
         flushing = true;
+        lastFailureReason = null;
+        lastSyncMessage.postValue(null);
         isSyncing.postValue(true);
 
         ioExecutor.execute(() -> {
-            List<DraftEntity> all = new ArrayList<>();
-            List<DraftEntity> sales = draftDao.getDraftsByTypeSync(TYPE_QUEUE_SALE);
-            List<DraftEntity> purchases = draftDao.getDraftsByTypeSync(TYPE_QUEUE_PURCHASE);
-            if (sales != null) all.addAll(sales);
-            if (purchases != null) all.addAll(purchases);
+            try {
+                List<DraftEntity> all = new ArrayList<>();
+                List<DraftEntity> sales = draftDao.getDraftsByTypeSync(TYPE_QUEUE_SALE);
+                List<DraftEntity> purchases = draftDao.getDraftsByTypeSync(TYPE_QUEUE_PURCHASE);
+                if (sales != null) all.addAll(sales);
+                if (purchases != null) all.addAll(purchases);
 
-            if (all.isEmpty()) {
+                if (all.isEmpty()) {
+                    flushing = false;
+                    isSyncing.postValue(false);
+                    pendingCount.postValue(0);
+                    lastSyncMessage.postValue("Nothing pending to sync.");
+                    return;
+                }
+                if (!hasValidatedInternet()) {
+                    flushing = false;
+                    isSyncing.postValue(false);
+                    pendingCount.postValue(all.size());
+                    lastSyncMessage.postValue("Not synced: no verified internet connection. Tap to retry when online.");
+                    return;
+                }
+                flushSequential(all, 0, 0, 0);
+            } catch (RuntimeException e) {
                 flushing = false;
                 isSyncing.postValue(false);
-                pendingCount.postValue(0);
-                return;
+                lastFailureReason = e.getMessage();
+                lastSyncMessage.postValue("Sync failed before upload: " + safeFailureMessage(e.getMessage()));
             }
-            flushSequential(all, 0, 0, 0);
         });
     }
 
@@ -120,11 +172,20 @@ public class SyncQueueManager {
         if (index >= queue.size()) {
             flushing = false;
             isSyncing.postValue(false);
-            updatePendingCount();
+            try {
+                updatePendingCount();
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Could not refresh pending transaction count", e);
+                lastFailureReason = "Transactions synced, but the local pending count could not refresh.";
+            }
             if (okCount > 0) {
-                lastSyncMessage.postValue("Synced " + okCount + (okCount == 1 ? " transaction" : " transactions"));
+                lastSyncMessage.postValue(failCount == 0
+                        ? "Synced " + okCount + (okCount == 1 ? " transaction." : " transactions.")
+                        : "Sync incomplete: " + failCount + " not synced. "
+                        + safeFailureMessage(lastFailureReason) + " Tap the sync status to retry.");
             } else if (failCount > 0) {
-                lastSyncMessage.postValue(failCount + " queued — will retry when online");
+                lastSyncMessage.postValue(failCount + " not synced. "
+                        + safeFailureMessage(lastFailureReason) + " Tap the sync status to retry.");
             }
             return;
         }
@@ -138,6 +199,7 @@ public class SyncQueueManager {
             String userId = obj.optString("_userId", lastUserId != null ? lastUserId : "anonymous");
 
             if (orgId == null || branchId == null) {
+                lastFailureReason = "Workspace or branch is missing.";
                 flushSequential(queue, index + 1, okCount, failCount + 1);
                 return;
             }
@@ -145,34 +207,46 @@ public class SyncQueueManager {
             mainHandler.post(() -> postingEngine.postDocument(orgId, branchId, doc, userId, new PostingEngine.PostingCallback() {
                 @Override
                 public void onSuccess(String postingId) {
-                    ioExecutor.execute(() -> {
-                        draftDao.deleteDraft(entry);
-                        updatePendingCount();
-                        flushSequential(queue, index + 1, okCount + 1, failCount);
-                    });
+                    removePostedEntryAndContinue(entry, queue, index, okCount, failCount);
                 }
 
                 @Override
                 public void onError(String message) {
                     // Duplicate posting means it already synced — remove cleanly
                     if (message != null && message.toLowerCase().contains("duplicate")) {
-                        ioExecutor.execute(() -> {
-                            draftDao.deleteDraft(entry);
-                            updatePendingCount();
-                            flushSequential(queue, index + 1, okCount + 1, failCount);
-                        });
+                        removePostedEntryAndContinue(entry, queue, index, okCount, failCount);
                     } else {
+                        lastFailureReason = message;
                         ioExecutor.execute(() ->
                                 flushSequential(queue, index + 1, okCount, failCount + 1));
                     }
                 }
             }));
         } catch (Exception e) {
-            ioExecutor.execute(() -> {
-                draftDao.deleteDraft(entry);
-                flushSequential(queue, index + 1, okCount, failCount + 1);
-            });
+            lastFailureReason = e.getMessage();
+            Log.e(TAG, "Could not process queued transaction " + entry.draftId, e);
+            flushSequential(queue, index + 1, okCount, failCount + 1);
         }
+    }
+
+    private void removePostedEntryAndContinue(DraftEntity entry, List<DraftEntity> queue, int index,
+                                              int okCount, int failCount) {
+        ioExecutor.execute(() -> {
+            try {
+                draftDao.deleteDraft(entry);
+            } catch (RuntimeException e) {
+                lastFailureReason = "Transaction reached the server but could not be removed from the local queue.";
+                Log.e(TAG, "Could not remove synced transaction from local queue", e);
+                flushSequential(queue, index + 1, okCount, failCount + 1);
+                return;
+            }
+            try {
+                updatePendingCount();
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Could not refresh pending transaction count", e);
+            }
+            flushSequential(queue, index + 1, okCount + 1, failCount);
+        });
     }
 
     private void refreshCountAsync() {
@@ -183,6 +257,22 @@ public class SyncQueueManager {
         int s = draftDao.countByType(TYPE_QUEUE_SALE);
         int p = draftDao.countByType(TYPE_QUEUE_PURCHASE);
         pendingCount.postValue(s + p);
+    }
+
+    private String safeFailureMessage(String message) {
+        return message != null && !message.trim().isEmpty() ? message : "Check your connection and permissions.";
+    }
+
+    private boolean hasValidatedInternet() {
+        ConnectivityManager manager =
+                (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (manager == null) return false;
+        Network activeNetwork = manager.getActiveNetwork();
+        if (activeNetwork == null) return false;
+        NetworkCapabilities capabilities = manager.getNetworkCapabilities(activeNetwork);
+        return capabilities != null
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
     public static String serializeDoc(Document doc, String orgId, String branchId, String userId) {

@@ -42,8 +42,17 @@ public class Logger {
     private static final ExecutorService CRASH_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Set<String> uploadsInFlight = ConcurrentHashMap.newKeySet();
     private static final Set<String> failedUploads = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentHashMap<String, Consumer<ReportSaveResult>> reportCallbacks =
+            new ConcurrentHashMap<>();
     private static final Gson GSON = new Gson();
     private static volatile Context appContext;
+
+    public enum ReportSaveResult {
+        SAVED_LOCALLY,
+        SENT_TO_DATABASE,
+        QUEUED_FOR_RETRY,
+        FAILED
+    }
 
     private Logger() {}
 
@@ -75,8 +84,22 @@ public class Logger {
         reportCase(tag, description, null);
     }
 
-    public static void reportCase(String tag, String description, Consumer<Boolean> callback) {
-        log("CASE", tag, description, null, callback);
+    public static void reportCase(String tag, String description, Consumer<ReportSaveResult> callback) {
+        AppLog report = createLog("CASE", tag, description, null);
+        if (callback != null) reportCallbacks.put(report.logId, callback);
+        EXECUTOR.execute(() -> {
+            if (!persistLocally(report)) {
+                completeReport(report.logId, ReportSaveResult.FAILED);
+                return;
+            }
+
+            notifyReport(report.logId, ReportSaveResult.SAVED_LOCALLY);
+            if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+                completeReport(report.logId, ReportSaveResult.QUEUED_FOR_RETRY);
+                return;
+            }
+            syncPendingLogsInternal();
+        });
     }
 
     public static void syncPendingLogs() {
@@ -112,37 +135,7 @@ public class Logger {
 
     private static void log(String level, String tag, String message, Throwable throwable,
                             Consumer<Boolean> persistedCallback) {
-        String safeMessage = message != null ? message : "No message";
-        Log.println(getPriority(level), tag, safeMessage);
-
-        String stackTrace = null;
-        if (throwable != null) {
-            StringWriter sw = new StringWriter();
-            PrintWriter pw = new PrintWriter(sw);
-            throwable.printStackTrace(pw);
-            stackTrace = sw.toString();
-            Log.e(tag, stackTrace);
-        }
-
-        SessionManager sm = SessionManager.getInstance();
-        User user = sm.getCurrentUser();
-        AppLog appLog = new AppLog(
-                newLogId(),
-                System.currentTimeMillis(),
-                level,
-                tag,
-                safeMessage,
-                stackTrace,
-                user != null ? user.uid : "unauthenticated",
-                user != null && user.name != null ? user.name : "Unknown",
-                Build.MODEL != null ? Build.MODEL : "Unknown device",
-                getDeviceId(),
-                Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "Unknown",
-                BuildConfig.VERSION_NAME,
-                sm.getOrgId() != null ? sm.getOrgId() : "platform",
-                sm.getBranchId() != null ? sm.getBranchId() : "none"
-        );
-
+        AppLog appLog = createLog(level, tag, message, throwable);
         if ("CRASH".equals(level)) {
             Future<Boolean> persistFuture = CRASH_EXECUTOR.submit(() -> {
                 boolean saved = persistLocally(appLog);
@@ -170,6 +163,39 @@ public class Logger {
         }
     }
 
+    private static AppLog createLog(String level, String tag, String message, Throwable throwable) {
+        String safeMessage = message != null ? message : "No message";
+        Log.println(getPriority(level), tag, safeMessage);
+
+        String stackTrace = null;
+        if (throwable != null) {
+            StringWriter sw = new StringWriter();
+            PrintWriter pw = new PrintWriter(sw);
+            throwable.printStackTrace(pw);
+            stackTrace = sw.toString();
+            Log.e(tag, stackTrace);
+        }
+
+        SessionManager sm = SessionManager.getInstance();
+        User user = sm.getCurrentUser();
+        return new AppLog(
+                newLogId(),
+                System.currentTimeMillis(),
+                level,
+                tag,
+                safeMessage,
+                stackTrace,
+                user != null ? user.uid : "unauthenticated",
+                user != null && user.name != null ? user.name : "Unknown",
+                Build.MODEL != null ? Build.MODEL : "Unknown device",
+                getDeviceId(),
+                Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "Unknown",
+                BuildConfig.VERSION_NAME,
+                sm.getOrgId() != null ? sm.getOrgId() : "platform",
+                sm.getBranchId() != null ? sm.getBranchId() : "none"
+        );
+    }
+
     private static boolean persistLocally(AppLog log) {
         Context context = appContext;
         if (context == null) {
@@ -190,13 +216,21 @@ public class Logger {
 
     private static void syncPendingLogsInternal() {
         Context context = appContext;
-        if (context == null || FirebaseAuth.getInstance().getCurrentUser() == null) return;
+        if (context == null || FirebaseAuth.getInstance().getCurrentUser() == null) {
+            for (String reportId : reportCallbacks.keySet()) {
+                completeReport(reportId, ReportSaveResult.QUEUED_FOR_RETRY);
+            }
+            return;
+        }
 
         final List<LocalLogEntity> pending;
         try {
             pending = AppDatabase.getDatabase(context).localLogDao().getPending(new ArrayList<>(failedUploads));
         } catch (Exception e) {
             Log.e(TAG, "Failed to load pending diagnostics", e);
+            for (String reportId : reportCallbacks.keySet()) {
+                completeReport(reportId, ReportSaveResult.QUEUED_FOR_RETRY);
+            }
             return;
         }
 
@@ -205,6 +239,7 @@ public class Logger {
                 AppLog log = GSON.fromJson(entity.jsonPayload, AppLog.class);
                 if (log == null) {
                     uploadsInFlight.remove(entity.logId);
+                    completeReport(entity.logId, ReportSaveResult.QUEUED_FOR_RETRY);
                     continue;
                 }
                 upload(log);
@@ -246,6 +281,9 @@ public class Logger {
                             } finally {
                                 uploadsInFlight.remove(log.logId);
                             }
+                            completeReport(log.logId, succeeded.get()
+                                    ? ReportSaveResult.SENT_TO_DATABASE
+                                    : ReportSaveResult.QUEUED_FOR_RETRY);
                             syncPendingLogsInternal();
                         });
                     }
@@ -255,7 +293,20 @@ public class Logger {
             uploadsInFlight.remove(log.logId);
             failedUploads.add(log.logId);
             Log.e(TAG, "Failed to start diagnostic upload", e);
+            completeReport(log.logId, ReportSaveResult.QUEUED_FOR_RETRY);
         }
+    }
+
+    private static void notifyReport(String logId, ReportSaveResult result) {
+        Consumer<ReportSaveResult> callback = reportCallbacks.get(logId);
+        if (callback == null) return;
+        new Handler(Looper.getMainLooper()).post(() -> callback.accept(result));
+    }
+
+    private static void completeReport(String logId, ReportSaveResult result) {
+        Consumer<ReportSaveResult> callback = reportCallbacks.remove(logId);
+        if (callback == null) return;
+        new Handler(Looper.getMainLooper()).post(() -> callback.accept(result));
     }
 
     private static String getDeviceId() {

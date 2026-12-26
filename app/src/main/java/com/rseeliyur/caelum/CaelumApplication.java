@@ -33,6 +33,7 @@ public class CaelumApplication extends Application {
             }
         });
         
-        Logger.i("Application", "Caelum ERP started. App Version: 1.0.0");
+        Logger.i("Application", "Caelum ERP started. App Version: "
+                + com.rseeliyur.caelum.BuildConfig.VERSION_NAME);
     }
 }

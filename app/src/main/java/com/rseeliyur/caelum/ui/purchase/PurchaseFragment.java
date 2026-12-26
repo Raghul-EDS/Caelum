@@ -48,10 +48,13 @@ public class PurchaseFragment extends Fragment {
     private ItemRepository itemRepository;
     private SyncQueueManager syncQueue;
     private List<Item> catalogItems = new ArrayList<>();
+    private boolean manualSyncRequested;
+    private boolean checkoutSaving;
 
     private final ActivityResultLauncher<ScanOptions> barcodeLauncher =
             registerForActivityResult(new ScanContract(), result -> {
                 if (result.getContents() != null) {
+                    if (checkoutSaving) return;
                     handleBarcodeScanned(result.getContents().trim());
                 }
             });
@@ -72,14 +75,19 @@ public class PurchaseFragment extends Fragment {
         syncQueue = SyncQueueManager.getInstance(requireContext());
 
         adapter = new DocumentLineAdapter(new DocumentLineAdapter.OnLineActionListener() {
-            @Override public void onQtyChange(String itemId, double delta) { viewModel.updateLineQty(itemId, delta); }
-            @Override public void onRemove(String itemId) { viewModel.removeLine(itemId); }
+            @Override public void onQtyChange(String itemId, double delta) {
+                if (!checkoutSaving) viewModel.updateLineQty(itemId, delta);
+            }
+            @Override public void onRemove(String itemId) {
+                if (!checkoutSaving) viewModel.removeLine(itemId);
+            }
         });
         binding.recyclerViewLines.setLayoutManager(new LinearLayoutManager(getContext()));
         binding.recyclerViewLines.setAdapter(adapter);
 
-        quickAdapter = new QuickPosItemAdapter(true, item ->
-                viewModel.addLine(item.itemId, item.name, 1.0, item.purchasePrice, item.taxRate));
+        quickAdapter = new QuickPosItemAdapter(true, item -> {
+            if (!checkoutSaving) viewModel.addLine(item.itemId, item.name, 1.0, item.purchasePrice, item.taxRate);
+        });
         binding.rvQuickItems.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
         binding.rvQuickItems.setAdapter(quickAdapter);
 
@@ -100,7 +108,9 @@ public class PurchaseFragment extends Fragment {
 
         observeViewModel();
 
-        binding.fabAddLine.setOnClickListener(v -> showItemPicker());
+        binding.fabAddLine.setOnClickListener(v -> {
+            if (!checkoutSaving) showItemPicker();
+        });
         binding.btnScanBarcode.setOnClickListener(v -> {
             ScanOptions opts = new ScanOptions();
             opts.setPrompt("Scan product barcode to add to purchase");
@@ -108,10 +118,12 @@ public class PurchaseFragment extends Fragment {
             opts.setOrientationLocked(true);
             barcodeLauncher.launch(opts);
         });
-        binding.btnClear.setOnClickListener(v -> viewModel.clearLines());
+        binding.btnClear.setOnClickListener(v -> {
+            if (!checkoutSaving) viewModel.clearLines();
+        });
         binding.btnPost.setOnClickListener(v -> instantCheckout(false));
         binding.btnPostAndPrint.setOnClickListener(v -> instantCheckout(true));
-        binding.tvSyncPill.setOnClickListener(v -> flushSyncQueue());
+        binding.tvSyncPill.setOnClickListener(v -> flushSyncQueue(true));
     }
 
     private void handleBarcodeScanned(String code) {
@@ -132,6 +144,7 @@ public class PurchaseFragment extends Fragment {
             Toast.makeText(getContext(), "Tap an item first to create a purchase order", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (checkoutSaving) return;
         String orgId = SessionManager.getInstance().getOrgId();
         String branchId = SessionManager.getInstance().getBranchId();
         if (orgId == null || branchId == null) {
@@ -151,28 +164,68 @@ public class PurchaseFragment extends Fragment {
         doc.type = "PURCHASE";
         doc.date = System.currentTimeMillis();
         doc.partnerId = supplier;
-        doc.status = "POSTED";
+        doc.status = "QUEUED";
         doc.postingId = "POST-" + doc.docId;
         doc.lines = new ArrayList<>(lines);
         doc.totalAmount = viewModel.getTotalAmount().getValue() != null ? viewModel.getTotalAmount().getValue() : 0.0;
 
-        syncQueue.enqueueDocument(doc, orgId, branchId, userId);
+        checkoutSaving = true;
+        binding.fabAddLine.setEnabled(false);
+        binding.btnScanBarcode.setEnabled(false);
+        binding.btnClear.setEnabled(false);
+        binding.rvQuickItems.setEnabled(false);
+        binding.btnPost.setEnabled(false);
+        binding.btnPostAndPrint.setEnabled(false);
+        syncQueue.enqueueDocument(doc, orgId, branchId, userId, new SyncQueueManager.EnqueueCallback() {
+            @Override
+            public void onSavedLocally() {
+                checkoutSaving = false;
+                viewModel.clearLines();
+                if (binding == null) return;
+                binding.fabAddLine.setEnabled(true);
+                binding.btnScanBarcode.setEnabled(true);
+                binding.btnClear.setEnabled(true);
+                binding.rvQuickItems.setEnabled(true);
+                binding.btnPost.setEnabled(true);
+                binding.btnPostAndPrint.setEnabled(true);
+                binding.editTextSupplier.setText("General Supplier");
+                Toast.makeText(requireContext(), "Saved on this device - NOT SYNCED yet",
+                        Toast.LENGTH_LONG).show();
+                if (printImmediately) new PdfPrintService().printInvoice(requireContext(), doc);
+            }
 
-        viewModel.clearLines();
-        binding.editTextSupplier.setText("General Supplier");
-        Toast.makeText(getContext(), "Purchase queued · Syncing in background", Toast.LENGTH_SHORT).show();
-
-        if (printImmediately && getContext() != null) {
-            new PdfPrintService().printInvoice(requireContext(), doc);
-        }
+            @Override
+            public void onError(@NonNull String message) {
+                checkoutSaving = false;
+                if (binding == null) return;
+                binding.fabAddLine.setEnabled(true);
+                binding.btnScanBarcode.setEnabled(true);
+                binding.btnClear.setEnabled(true);
+                binding.rvQuickItems.setEnabled(true);
+                binding.btnPost.setEnabled(true);
+                binding.btnPostAndPrint.setEnabled(true);
+                Toast.makeText(requireContext(), "Purchase was not saved. Your order is still available. " + message,
+                        Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
-    private void flushSyncQueue() {
+    private void flushSyncQueue(boolean manual) {
         String orgId = SessionManager.getInstance().getOrgId();
         String branchId = SessionManager.getInstance().getBranchId();
         String userId = FirebaseAuth.getInstance().getUid();
         if (orgId != null && branchId != null) {
+            if (Boolean.TRUE.equals(syncQueue.getIsSyncing().getValue())) {
+                if (manual && getContext() != null) {
+                    Toast.makeText(requireContext(), "Sync is already in progress.", Toast.LENGTH_SHORT).show();
+                }
+                return;
+            }
+            manualSyncRequested = manual;
             syncQueue.flushNow(orgId, branchId, userId != null ? userId : "anonymous");
+        } else if (manual && getContext() != null) {
+            Toast.makeText(requireContext(), "Select a workspace and branch before syncing.",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -213,6 +266,12 @@ public class PurchaseFragment extends Fragment {
 
         syncQueue.getPendingCount().observe(getViewLifecycleOwner(), count -> updateSyncPill());
         syncQueue.getIsSyncing().observe(getViewLifecycleOwner(), syncing -> updateSyncPill());
+        syncQueue.getLastSyncMessage().observe(getViewLifecycleOwner(), message -> {
+            if (manualSyncRequested && message != null && getContext() != null) {
+                manualSyncRequested = false;
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+            }
+        });
 
         SessionManager.getInstance().getActiveBranchLive().observe(getViewLifecycleOwner(), branchId -> {
             if (branchId != null) viewModel.attachHistoryListener();
@@ -222,21 +281,31 @@ public class PurchaseFragment extends Fragment {
     private void updateSyncPill() {
         if (binding == null || getContext() == null) return;
         boolean syncing = Boolean.TRUE.equals(syncQueue.getIsSyncing().getValue());
-        int pending = syncQueue.getPendingCount().getValue() != null ? syncQueue.getPendingCount().getValue() : 0;
+        int pending = syncQueue.getPendingCount().getValue() != null ? syncQueue.getPendingCount().getValue() : -1;
 
-        if (syncing) {
-            binding.tvSyncPill.setText("⟳ Syncing...");
+        if (pending < 0) {
+            binding.tvSyncPill.setText("CHECKING SYNC");
             binding.tvSyncPill.setBackgroundResource(R.drawable.bg_badge_info);
             binding.tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.caelum_on_info_container));
         } else if (pending > 0) {
-            binding.tvSyncPill.setText("↑ " + pending + " queued");
+            binding.tvSyncPill.setText(pending + " NOT SYNCED");
             binding.tvSyncPill.setBackgroundResource(R.drawable.bg_badge_warning);
             binding.tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.caelum_on_warning_container));
+        } else if (syncing) {
+            binding.tvSyncPill.setText("⟳ Syncing...");
+            binding.tvSyncPill.setBackgroundResource(R.drawable.bg_badge_info);
+            binding.tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.caelum_on_info_container));
         } else {
-            binding.tvSyncPill.setText("● Synced");
+            binding.tvSyncPill.setText("✓ SYNCED");
             binding.tvSyncPill.setBackgroundResource(R.drawable.bg_badge_success);
             binding.tvSyncPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.caelum_on_success_container));
         }
+        binding.tvSyncPill.setContentDescription(pending < 0 ? "Checking local sync status."
+                : pending > 0 ? pending
+                + " documents are not synced" + (syncing ? "; sync is in progress but not confirmed." : ".")
+                + " Tap to sync now."
+                : syncing ? "Sync in progress"
+                : "All documents are synced. Tap to check again.");
     }
 
     private void showDocumentActions(Document doc) {
@@ -259,8 +328,9 @@ public class PurchaseFragment extends Fragment {
 
     private void showItemPicker() {
         ItemPickerBottomSheet picker = new ItemPickerBottomSheet();
-        picker.setOnItemClickListener(item ->
-                viewModel.addLine(item.itemId, item.name, 1.0, item.purchasePrice, item.taxRate));
+        picker.setOnItemClickListener(item -> {
+            if (!checkoutSaving) viewModel.addLine(item.itemId, item.name, 1.0, item.purchasePrice, item.taxRate);
+        });
         picker.show(getChildFragmentManager(), "ItemPicker");
     }
 
@@ -269,7 +339,7 @@ public class PurchaseFragment extends Fragment {
         super.onPause();
         if (syncQueue != null && syncQueue.getPendingCount().getValue() != null
                 && syncQueue.getPendingCount().getValue() > 0) {
-            flushSyncQueue();
+            flushSyncQueue(false);
         }
     }
 
