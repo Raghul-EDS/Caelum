@@ -164,9 +164,7 @@ public final class AppUpdateManager {
             Exception failure = null;
             try {
                 apk = downloadApk(activity, release);
-                if (!hasSameSigningCertificate(activity, apk)) {
-                    throw new IllegalStateException("This APK was signed with a different release key and cannot safely replace this installation.");
-                }
+                verifyUpdateApk(activity, apk);
             } catch (Exception e) {
                 failure = e;
             }
@@ -227,12 +225,21 @@ public final class AppUpdateManager {
         }
     }
 
-    private static boolean hasSameSigningCertificate(Activity activity, File apk) throws Exception {
+    private static void verifyUpdateApk(Activity activity, File apk) throws Exception {
         PackageManager manager = activity.getPackageManager();
         PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
         PackageInfo update = manager.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
-        if (update == null || update.signingInfo == null || installed.signingInfo == null) return false;
-        return Arrays.equals(installed.signingInfo.getApkContentsSigners(), update.signingInfo.getApkContentsSigners());
+        if (update == null || !activity.getPackageName().equals(update.packageName)) {
+            throw new IllegalStateException("The downloaded APK is not the Caelum app.");
+        }
+        if (update.getLongVersionCode() <= installed.getLongVersionCode()) {
+            throw new IllegalStateException("The downloaded APK is not a newer app version.");
+        }
+        if (update.signingInfo == null || installed.signingInfo == null
+                || !Arrays.equals(installed.signingInfo.getApkContentsSigners(),
+                update.signingInfo.getApkContentsSigners())) {
+            throw new IllegalStateException("This APK was signed with a different release key and cannot safely replace this installation.");
+        }
     }
 
     private static void installApk(Activity activity, File apk) {
