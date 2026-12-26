@@ -87,6 +87,7 @@
 
         <!-- Hero Revenue Card -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_financial_summary"
             style="@style/Widget.Caelum.Card.Hero"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
@@ -272,6 +273,7 @@
 
         <!-- Quick Action Squircle Grid -->
         <TextView
+            android:id="@+id/quick_actions_title"
             style="@style/TextAppearance.Caelum.SectionHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -280,6 +282,7 @@
             android:text="Quick Actions" />
 
         <LinearLayout
+            android:id="@+id/quick_actions_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
@@ -459,6 +462,7 @@
 
         <!-- 2x2 KPI Metric Cards -->
         <TextView
+            android:id="@+id/key_metrics_title"
             style="@style/TextAppearance.Caelum.SectionHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -472,6 +476,7 @@
             android:orientation="horizontal">
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_inventory_value"
                 style="@style/Widget.Caelum.Card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -573,6 +578,7 @@
             android:orientation="horizontal">
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_total_items"
                 style="@style/Widget.Caelum.Card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -618,6 +624,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_active_users"
                 style="@style/Widget.Caelum.Card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -665,6 +672,7 @@
 
         <!-- Sales vs Purchases 7-Day Live Chart -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_sales_trend"
             style="@style/Widget.Caelum.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -724,6 +732,7 @@
 
         <!-- Recent Activity Section -->
         <LinearLayout
+            android:id="@+id/recent_activity_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"

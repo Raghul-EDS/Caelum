@@ -24,6 +24,7 @@ import com.google.firebase.database.ValueEventListener;
 import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.FragmentItemEditorBinding;
 import com.rseeliyur.caelum.model.Item;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.SessionManager;
@@ -49,6 +50,7 @@ public class ItemEditorFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.itemEditorFragment)) return;
         String orgId = SessionManager.getInstance().getOrgId();
         if (orgId == null) {
             Toast.makeText(getContext(), "No active organization selected", Toast.LENGTH_SHORT).show();

@@ -18,4 +18,5 @@
     <string name="all_branches">All branches</string>
     <string name="user_role_branch_format">%1$s · %2$s</string>
     <string name="app_tagline">Build better operations</string>
+    <string name="access_denied">Your role does not have access to this section.</string>
 </resources>

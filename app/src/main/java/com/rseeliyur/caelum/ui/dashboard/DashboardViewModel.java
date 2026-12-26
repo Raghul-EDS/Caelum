@@ -114,76 +114,85 @@ public class DashboardViewModel extends ViewModel {
         };
         orgMetaRef.addValueEventListener(orgMetaListener);
 
-        itemsRef = db.getReference(FirebasePaths.getItemsPath(currentOrgId));
-        itemsListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                itemsMap.clear();
-                int activeItems = 0;
-                for (DataSnapshot ds : snapshot.getChildren()) {
-                    Item item = ds.getValue(Item.class);
-                    if (item != null) {
-                        if (item.itemId == null) item.itemId = ds.getKey();
-                        itemsMap.put(ds.getKey(), item);
-                        if (item.active) activeItems++;
+        SessionManager session = SessionManager.getInstance();
+        if (session.canManageMasters() || session.canManageInventory() || session.canManageFinance()) {
+            itemsRef = db.getReference(FirebasePaths.getItemsPath(currentOrgId));
+            itemsListener = new ValueEventListener() {
+                @Override
+                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    itemsMap.clear();
+                    int activeItems = 0;
+                    for (DataSnapshot ds : snapshot.getChildren()) {
+                        Item item = ds.getValue(Item.class);
+                        if (item != null) {
+                            if (item.itemId == null) item.itemId = ds.getKey();
+                            itemsMap.put(ds.getKey(), item);
+                            if (item.active) activeItems++;
+                        }
+                    }
+                    totalItemsCount.setValue(activeItems);
+                    recomputeInventoryMetrics();
+                }
+
+                @Override
+                public void onCancelled(@NonNull DatabaseError error) {
+                    Logger.e(TAG, "Items sync failed: " + error.getMessage());
+                }
+            };
+            itemsRef.addValueEventListener(itemsListener);
+        }
+
+        if (session.canManageUsers()) {
+            usersRef = db.getReference(FirebasePaths.getUsersPath(currentOrgId));
+            usersListener = new ValueEventListener() {
+                @Override
+                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    int count = 0;
+                    for (DataSnapshot ds : snapshot.getChildren()) {
+                        Boolean active = ds.child("active").getValue(Boolean.class);
+                        if (Boolean.TRUE.equals(active)) count++;
+                    }
+                    activeUsersCount.setValue(Math.max(count, 1));
+                }
+
+                @Override
+                public void onCancelled(@NonNull DatabaseError error) {
+                    Logger.e(TAG, "Users count fetch failed: " + error.getMessage());
+                }
+            };
+            usersRef.addValueEventListener(usersListener);
+        }
+
+        if (session.canSwitchBranch()) {
+            branchesRef = db.getReference(FirebasePaths.getBranchesPath(currentOrgId));
+            branchesListener = new ValueEventListener() {
+                @Override
+                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    List<Organization.Branch> list = new ArrayList<>();
+                    for (DataSnapshot ds : snapshot.getChildren()) {
+                        Organization.Branch b = ds.getValue(Organization.Branch.class);
+                        if (b != null) {
+                            b.branchId = ds.getKey();
+                            if (b.active) list.add(b);
+                        }
+                    }
+                    branches.setValue(list);
+                    if (currentBranchId == null && !list.isEmpty()) {
+                        currentBranchId = list.get(0).branchId;
+                        SessionManager.getInstance().setSelectedBranch(list.get(0).branchId, list.get(0).name);
+                        attachBranchListeners(currentBranchId);
                     }
                 }
-                totalItemsCount.setValue(activeItems);
-                recomputeInventoryMetrics();
-            }
 
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Logger.e(TAG, "Items sync failed: " + error.getMessage());
-            }
-        };
-        itemsRef.addValueEventListener(itemsListener);
-
-        usersRef = db.getReference(FirebasePaths.getUsersPath(currentOrgId));
-        usersListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                int count = 0;
-                for (DataSnapshot ds : snapshot.getChildren()) {
-                    Boolean active = ds.child("active").getValue(Boolean.class);
-                    if (Boolean.TRUE.equals(active)) count++;
+                @Override
+                public void onCancelled(@NonNull DatabaseError error) {
+                    Logger.e(TAG, "Branches fetch failed: " + error.getMessage());
                 }
-                activeUsersCount.setValue(Math.max(count, 1));
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Logger.e(TAG, "Users count fetch failed: " + error.getMessage());
-            }
-        };
-        usersRef.addValueEventListener(usersListener);
-
-        branchesRef = db.getReference(FirebasePaths.getBranchesPath(currentOrgId));
-        branchesListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                List<Organization.Branch> list = new ArrayList<>();
-                for (DataSnapshot ds : snapshot.getChildren()) {
-                    Organization.Branch b = ds.getValue(Organization.Branch.class);
-                    if (b != null) {
-                        b.branchId = ds.getKey();
-                        if (b.active) list.add(b);
-                    }
-                }
-                branches.setValue(list);
-                if (currentBranchId == null && !list.isEmpty()) {
-                    currentBranchId = list.get(0).branchId;
-                    SessionManager.getInstance().setSelectedBranch(list.get(0).branchId, list.get(0).name);
-                    attachBranchListeners(currentBranchId);
-                }
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Logger.e(TAG, "Branches fetch failed: " + error.getMessage());
-            }
-        };
-        branchesRef.addValueEventListener(branchesListener);
+            };
+            branchesRef.addValueEventListener(branchesListener);
+        } else {
+            branches.setValue(new ArrayList<>());
+        }
     }
 
     private void attachBranchListeners(String branchId) {
@@ -194,75 +203,82 @@ public class DashboardViewModel extends ViewModel {
         }
         isLoading.setValue(true);
 
-        stockRef = db.getReference(FirebasePaths.getStockPath(currentOrgId, branchId));
-        stockListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                stockMap.clear();
-                for (DataSnapshot ds : snapshot.getChildren()) {
-                    Stock s = ds.getValue(Stock.class);
-                    if (s != null) stockMap.put(ds.getKey(), s);
-                }
-                recomputeInventoryMetrics();
-                lastSyncedAt.setValue(System.currentTimeMillis());
-                isLoading.setValue(false);
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Logger.e(TAG, "Stock sync failed: " + error.getMessage());
-                isLoading.setValue(false);
-            }
-        };
-        stockRef.addValueEventListener(stockListener);
-
-        salesRef = db.getReference(FirebasePaths.getSalesPath(currentOrgId, branchId));
-        salesListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                salesDocs.clear();
-                for (DataSnapshot ds : snapshot.getChildren()) {
-                    Document doc = ds.getValue(Document.class);
-                    if (doc != null) {
-                        if (doc.docId == null) doc.docId = ds.getKey();
-                        if (doc.type == null) doc.type = "SALE";
-                        salesDocs.add(doc);
+        SessionManager session = SessionManager.getInstance();
+        if (session.canManageMasters() || session.canManageInventory() || session.canManageFinance()) {
+            stockRef = db.getReference(FirebasePaths.getStockPath(currentOrgId, branchId));
+            stockListener = new ValueEventListener() {
+                @Override
+                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    stockMap.clear();
+                    for (DataSnapshot ds : snapshot.getChildren()) {
+                        Stock s = ds.getValue(Stock.class);
+                        if (s != null) stockMap.put(ds.getKey(), s);
                     }
+                    recomputeInventoryMetrics();
+                    lastSyncedAt.setValue(System.currentTimeMillis());
+                    isLoading.setValue(false);
                 }
-                recomputeDocumentMetrics();
-                lastSyncedAt.setValue(System.currentTimeMillis());
-            }
 
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Logger.e(TAG, "Sales metrics sync failed: " + error.getMessage());
-            }
-        };
-        salesRef.addValueEventListener(salesListener);
+                @Override
+                public void onCancelled(@NonNull DatabaseError error) {
+                    Logger.e(TAG, "Stock sync failed: " + error.getMessage());
+                    isLoading.setValue(false);
+                }
+            };
+            stockRef.addValueEventListener(stockListener);
+        }
 
-        purchasesRef = db.getReference(FirebasePaths.getPurchasesPath(currentOrgId, branchId));
-        purchasesListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                purchaseDocs.clear();
-                for (DataSnapshot ds : snapshot.getChildren()) {
-                    Document doc = ds.getValue(Document.class);
-                    if (doc != null) {
-                        if (doc.docId == null) doc.docId = ds.getKey();
-                        if (doc.type == null) doc.type = "PURCHASE";
-                        purchaseDocs.add(doc);
+        if (session.canManageSales() || session.canManageFinance()) {
+            salesRef = db.getReference(FirebasePaths.getSalesPath(currentOrgId, branchId));
+            salesListener = new ValueEventListener() {
+                @Override
+                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    salesDocs.clear();
+                    for (DataSnapshot ds : snapshot.getChildren()) {
+                        Document doc = ds.getValue(Document.class);
+                        if (doc != null) {
+                            if (doc.docId == null) doc.docId = ds.getKey();
+                            if (doc.type == null) doc.type = "SALE";
+                            salesDocs.add(doc);
+                        }
                     }
+                    recomputeDocumentMetrics();
+                    lastSyncedAt.setValue(System.currentTimeMillis());
                 }
-                recomputeDocumentMetrics();
-                lastSyncedAt.setValue(System.currentTimeMillis());
-            }
 
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Logger.e(TAG, "Purchases metrics sync failed: " + error.getMessage());
-            }
-        };
-        purchasesRef.addValueEventListener(purchasesListener);
+                @Override
+                public void onCancelled(@NonNull DatabaseError error) {
+                    Logger.e(TAG, "Sales metrics sync failed: " + error.getMessage());
+                }
+            };
+            salesRef.addValueEventListener(salesListener);
+        }
+
+        if (session.canManagePurchase() || session.canManageFinance()) {
+            purchasesRef = db.getReference(FirebasePaths.getPurchasesPath(currentOrgId, branchId));
+            purchasesListener = new ValueEventListener() {
+                @Override
+                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    purchaseDocs.clear();
+                    for (DataSnapshot ds : snapshot.getChildren()) {
+                        Document doc = ds.getValue(Document.class);
+                        if (doc != null) {
+                            if (doc.docId == null) doc.docId = ds.getKey();
+                            if (doc.type == null) doc.type = "PURCHASE";
+                            purchaseDocs.add(doc);
+                        }
+                    }
+                    recomputeDocumentMetrics();
+                    lastSyncedAt.setValue(System.currentTimeMillis());
+                }
+
+                @Override
+                public void onCancelled(@NonNull DatabaseError error) {
+                    Logger.e(TAG, "Purchases metrics sync failed: " + error.getMessage());
+                }
+            };
+            purchasesRef.addValueEventListener(purchasesListener);
+        }
     }
 
     private void recomputeInventoryMetrics() {

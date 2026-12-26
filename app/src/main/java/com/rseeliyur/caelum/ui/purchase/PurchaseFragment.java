@@ -30,6 +30,7 @@ import com.rseeliyur.caelum.ui.common.DocumentLineAdapter;
 import com.rseeliyur.caelum.ui.common.ItemPickerBottomSheet;
 import com.rseeliyur.caelum.ui.common.QuickPosItemAdapter;
 import com.rseeliyur.caelum.ui.common.RecentDocumentAdapter;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FormatUtil;
 import com.rseeliyur.caelum.util.SessionManager;
 
@@ -65,6 +66,7 @@ public class PurchaseFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.purchaseFragment)) return;
         viewModel = new ViewModelProvider(this).get(PurchaseViewModel.class);
         itemRepository = new ItemRepository();
         syncQueue = SyncQueueManager.getInstance(requireContext());

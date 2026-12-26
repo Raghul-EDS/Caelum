@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.FragmentStockAdjustmentBinding;
 import com.rseeliyur.caelum.engine.PostingEngine;
 import com.rseeliyur.caelum.model.Document;
@@ -20,6 +21,7 @@ import com.rseeliyur.caelum.model.Stock;
 import com.rseeliyur.caelum.repository.ItemRepository;
 import com.rseeliyur.caelum.ui.common.ItemPickerBottomSheet;
 import com.rseeliyur.caelum.util.DebouncedClickListener;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FormatUtil;
 import com.rseeliyur.caelum.util.SessionManager;
 
@@ -46,15 +48,9 @@ public class AdjustmentFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.adjustmentFragment)) return;
         itemRepository = new ItemRepository();
         postingEngine = new PostingEngine();
-
-        if (SessionManager.getInstance().getCurrentRole() != null
-                && !SessionManager.getInstance().canManageInventory()) {
-            Toast.makeText(getContext(), "Access Denied: Inventory permissions required", Toast.LENGTH_LONG).show();
-            Navigation.findNavController(view).navigateUp();
-            return;
-        }
 
         binding.etItem.setOnClickListener(v -> showItemPicker());
         DebouncedClickListener.set(binding.btnSubmit, v -> submitAdjustment());

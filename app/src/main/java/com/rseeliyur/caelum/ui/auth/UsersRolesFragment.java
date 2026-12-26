@@ -20,6 +20,7 @@ import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.FragmentUsersRolesBinding;
 import com.rseeliyur.caelum.model.Role;
 import com.rseeliyur.caelum.model.User;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.SessionManager;
@@ -47,6 +48,7 @@ public class UsersRolesFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.usersRolesFragment)) return;
         String orgId = SessionManager.getInstance().getOrgId();
         if (orgId == null) return;
 

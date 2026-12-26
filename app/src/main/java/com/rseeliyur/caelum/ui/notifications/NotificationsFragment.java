@@ -17,6 +17,8 @@ import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.FragmentNotificationsBinding;
 import com.rseeliyur.caelum.databinding.ItemAlertRowBinding;
 import com.rseeliyur.caelum.engine.StockWatchManager;
+import com.rseeliyur.caelum.util.AccessControl;
+import com.rseeliyur.caelum.util.SessionManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +39,7 @@ public class NotificationsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.notificationsFragment)) return;
 
         adapter = new AlertAdapter(entry -> {
             Bundle args = new Bundle();
@@ -45,8 +48,12 @@ public class NotificationsFragment extends Fragment {
             // Suggest restocking up to 2x reorder level
             double suggested = Math.max(1.0, (entry.reorderLevel * 2) - entry.qtyOnHand);
             args.putDouble("prefillQty", suggested);
-            Navigation.findNavController(view).navigate(R.id.purchaseFragment, args);
-        });
+            if (AccessControl.canAccess(R.id.purchaseFragment, SessionManager.getInstance())) {
+                Navigation.findNavController(view).navigate(R.id.purchaseFragment, args);
+            } else {
+                android.widget.Toast.makeText(requireContext(), R.string.access_denied, android.widget.Toast.LENGTH_SHORT).show();
+            }
+        }, SessionManager.getInstance().canManagePurchase());
         binding.rvAlerts.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvAlerts.setAdapter(adapter);
 
@@ -80,10 +87,12 @@ public class NotificationsFragment extends Fragment {
     private static class AlertAdapter extends RecyclerView.Adapter<AlertAdapter.Holder> {
         interface OnRestockListener { void onRestock(StockWatchManager.AlertEntry entry); }
         private final OnRestockListener listener;
+        private final boolean canRestock;
         private List<StockWatchManager.AlertEntry> items = new ArrayList<>();
 
-        AlertAdapter(OnRestockListener listener) {
+        AlertAdapter(OnRestockListener listener, boolean canRestock) {
             this.listener = listener;
+            this.canRestock = canRestock;
         }
 
         void setItems(List<StockWatchManager.AlertEntry> list) {
@@ -107,6 +116,7 @@ public class NotificationsFragment extends Fragment {
             holder.binding.alertIconWell.setBackgroundResource(critical ? R.drawable.bg_icon_danger : R.drawable.bg_icon_warning);
             holder.binding.ivAlertIcon.setColorFilter(ContextCompat.getColor(
                     holder.itemView.getContext(), critical ? R.color.caelum_danger : R.color.caelum_warning));
+            holder.binding.btnRestock.setVisibility(canRestock ? View.VISIBLE : View.GONE);
             holder.binding.btnRestock.setOnClickListener(v -> listener.onRestock(e));
         }
 

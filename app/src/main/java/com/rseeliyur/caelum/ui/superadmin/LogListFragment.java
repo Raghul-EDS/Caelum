@@ -30,6 +30,7 @@ import com.rseeliyur.caelum.model.AppLog;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.FormatUtil;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.Logger;
 import com.rseeliyur.caelum.util.SessionManager;
 
@@ -64,6 +65,8 @@ public class LogListFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (!(getActivity() instanceof SuperAdminActivity)
+                && AccessControl.redirectIfDenied(this, R.id.logListFragment)) return;
 
         adapter = new LogAdapter(this::showLogDetails);
         binding.rvLogs.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -248,16 +251,19 @@ public class LogListFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             AppLog log = items.get(position);
-            holder.binding.tvLogLevel.setText(log.level);
-            holder.binding.tvLogTag.setText(log.tag);
+            String level = log.level != null ? log.level : "INFO";
+            holder.binding.tvLogLevel.setText(level);
+            holder.binding.tvLogTag.setText(log.tag != null ? log.tag : "App");
             holder.binding.tvLogTime.setText(FormatUtil.time(log.timestamp));
-            holder.binding.tvLogMessage.setText(log.message);
-            holder.binding.tvLogUser.setText(log.userName);
+            holder.binding.tvLogMessage.setText(log.message != null ? log.message : "No details available");
+            holder.binding.tvLogUser.setText(log.userName != null ? log.userName : "Unknown user");
+            String deviceModel = log.deviceModel != null ? log.deviceModel : "Unknown device";
+            String osVersion = log.osVersion != null ? log.osVersion : "unknown";
             String deviceId = log.deviceId != null ? log.deviceId : "legacy device";
-            holder.binding.tvLogDevice.setText(log.deviceModel + " (OS " + log.osVersion + ") - " + deviceId);
+            holder.binding.tvLogDevice.setText(deviceModel + " (OS " + osVersion + ") - " + deviceId);
 
             int color;
-            switch (log.level) {
+            switch (level) {
                 case "CRASH": color = R.color.caelum_danger; break;
                 case "ERROR": color = R.color.caelum_warning; break;
                 case "CASE": color = R.color.md_theme_primary; break;

@@ -19,6 +19,8 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.ValueEventListener;
 import com.rseeliyur.caelum.databinding.FragmentBranchManagerBinding;
 import com.rseeliyur.caelum.model.Organization;
+import com.rseeliyur.caelum.R;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.Logger;
@@ -45,6 +47,7 @@ public class BranchManagerFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.branchManagerFragment)) return;
         String orgId = SessionManager.getInstance().getOrgId();
         if (orgId == null) return;
 

@@ -22,6 +22,7 @@ import com.rseeliyur.caelum.databinding.FragmentFinanceBinding;
 import com.rseeliyur.caelum.databinding.ItemJournalRowBinding;
 import com.rseeliyur.caelum.model.Journal;
 import com.rseeliyur.caelum.model.StockMovement;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.FormatUtil;
@@ -72,6 +73,7 @@ public class FinanceFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.financeFragment)) return;
         adapter = new LedgerAdapter();
         binding.rvLedger.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvLedger.setAdapter(adapter);

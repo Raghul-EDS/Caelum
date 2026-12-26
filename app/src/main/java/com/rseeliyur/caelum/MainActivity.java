@@ -21,6 +21,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.rseeliyur.caelum.databinding.ActivityMainBinding;
 import com.rseeliyur.caelum.ui.auth.LoginActivity;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.Logger;
 import com.rseeliyur.caelum.util.SessionManager;
 
@@ -66,6 +67,11 @@ public class MainActivity extends AppCompatActivity {
                     binding.drawerLayout.closeDrawer(GravityCompat.START);
                     return true;
                 }
+                if (!AccessControl.canAccess(id, SessionManager.getInstance())) {
+                    Toast.makeText(this, R.string.access_denied, Toast.LENGTH_SHORT).show();
+                    binding.drawerLayout.closeDrawer(GravityCompat.START);
+                    return true;
+                }
                 boolean handled = NavigationUI.onNavDestinationSelected(item, navController);
                 if (handled) {
                     binding.drawerLayout.closeDrawer(GravityCompat.START);
@@ -92,17 +98,27 @@ public class MainActivity extends AppCompatActivity {
 
     private void checkPermissions() {
         Menu menu = binding.navView.getMenu();
+        Menu bottomMenu = binding.bottomNav.getMenu();
         SessionManager sm = SessionManager.getInstance();
         
         // Operations
-        menu.findItem(R.id.itemsFragment).setVisible(sm.canManageMasters());
-        menu.findItem(R.id.purchaseFragment).setVisible(sm.canManagePurchase());
-        menu.findItem(R.id.salesFragment).setVisible(sm.canManageSales());
+        boolean canManageMasters = sm.canManageMasters();
+        boolean canManagePurchase = sm.canManagePurchase();
+        boolean canManageSales = sm.canManageSales();
+        menu.findItem(R.id.itemsFragment).setVisible(canManageMasters);
+        menu.findItem(R.id.purchaseFragment).setVisible(canManagePurchase);
+        menu.findItem(R.id.salesFragment).setVisible(canManageSales);
         menu.findItem(R.id.adjustmentFragment).setVisible(sm.canManageInventory());
+        bottomMenu.findItem(R.id.itemsFragment).setVisible(canManageMasters);
+        bottomMenu.findItem(R.id.purchaseFragment).setVisible(canManagePurchase);
+        bottomMenu.findItem(R.id.salesFragment).setVisible(canManageSales);
         
         // Insights
         menu.findItem(R.id.reportsFragment).setVisible(sm.isAdmin() || sm.canManageFinance());
         menu.findItem(R.id.financeFragment).setVisible(sm.canManageFinance());
+        menu.findItem(R.id.notificationsFragment).setVisible(sm.canManageInventory()
+                || sm.canManagePurchase() || sm.canManageSales() || sm.canManageMasters());
+        bottomMenu.findItem(R.id.reportsFragment).setVisible(sm.isAdmin() || sm.canManageFinance());
         
         // Administration
         menu.findItem(R.id.orgProfileFragment).setVisible(sm.isAdmin());

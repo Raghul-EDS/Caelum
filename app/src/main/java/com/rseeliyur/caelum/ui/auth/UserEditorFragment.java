@@ -17,11 +17,13 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.ValueEventListener;
 import com.rseeliyur.caelum.databinding.FragmentUserEditorBinding;
+import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.model.Role;
 import com.rseeliyur.caelum.model.User;
 import com.rseeliyur.caelum.model.UserIndex;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.SecondaryAuthProvisioner;
 import com.rseeliyur.caelum.util.SessionManager;
 import com.rseeliyur.caelum.util.TotpUtil;
@@ -51,6 +53,7 @@ public class UserEditorFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.userEditorFragment)) return;
         orgId = SessionManager.getInstance().getOrgId();
         if (orgId == null) return;
 

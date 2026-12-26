@@ -18,6 +18,7 @@ import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.FragmentItemsBinding;
 import com.rseeliyur.caelum.model.Item;
 import com.rseeliyur.caelum.model.Stock;
+import com.rseeliyur.caelum.util.AccessControl;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -46,6 +47,7 @@ public class ItemsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.itemsFragment)) return;
         viewModel = new ViewModelProvider(this).get(ItemsViewModel.class);
 
         adapter = new ItemsAdapter(item -> {

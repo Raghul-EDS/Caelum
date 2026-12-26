@@ -26,6 +26,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -35,6 +39,7 @@ public class Logger {
     private static final String DEVICE_PREFS = "caelum_diagnostics";
     private static final String DEVICE_ID_KEY = "device_id";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final ExecutorService CRASH_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Set<String> uploadsInFlight = ConcurrentHashMap.newKeySet();
     private static final Set<String> failedUploads = ConcurrentHashMap.newKeySet();
     private static final Gson GSON = new Gson();
@@ -139,8 +144,21 @@ public class Logger {
         );
 
         if ("CRASH".equals(level)) {
-            persistLocally(appLog);
-            syncPendingLogs();
+            Future<Boolean> persistFuture = CRASH_EXECUTOR.submit(() -> {
+                boolean saved = persistLocally(appLog);
+                if (saved) syncPendingLogs();
+                return saved;
+            });
+            try {
+                if (!persistFuture.get(3, TimeUnit.SECONDS)) {
+                    Log.e(TAG, "Fatal crash could not be saved locally");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Log.e(TAG, "Interrupted while saving fatal crash", e);
+            } catch (ExecutionException | TimeoutException e) {
+                Log.e(TAG, "Timed out or failed while saving fatal crash", e);
+            }
         } else {
             EXECUTOR.execute(() -> {
                 boolean saved = persistLocally(appLog);

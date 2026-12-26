@@ -31,6 +31,7 @@ import com.rseeliyur.caelum.databinding.FragmentReportsBinding;
 import com.rseeliyur.caelum.model.Document;
 import com.rseeliyur.caelum.model.Item;
 import com.rseeliyur.caelum.model.Stock;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.print.PdfPrintService;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
@@ -70,6 +71,7 @@ public class ReportsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.reportsFragment)) return;
 
         binding.tvReportBranch.setText("Branch: " + SessionManager.getInstance().getSelectedBranchName() + " · Live");
 

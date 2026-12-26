@@ -11,9 +11,11 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 
+import com.rseeliyur.caelum.R;
 import com.google.firebase.database.DatabaseReference;
 import com.rseeliyur.caelum.databinding.FragmentRoleEditorBinding;
 import com.rseeliyur.caelum.model.Role;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.SessionManager;
@@ -35,6 +37,7 @@ public class RoleEditorFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (AccessControl.redirectIfDenied(this, R.id.roleEditorFragment)) return;
         String orgId = SessionManager.getInstance().getOrgId();
         if (orgId == null) return;
 

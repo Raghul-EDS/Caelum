@@ -28,6 +28,7 @@ import com.rseeliyur.caelum.databinding.FragmentDashboardBinding;
 import com.rseeliyur.caelum.model.Organization;
 import com.rseeliyur.caelum.print.PdfPrintService;
 import com.rseeliyur.caelum.ui.common.RecentDocumentAdapter;
+import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.FormatUtil;
 import com.rseeliyur.caelum.util.SessionManager;
 
@@ -55,6 +56,7 @@ public class DashboardFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(DashboardViewModel.class);
 
         setupHeader();
+        configureAccessControls();
         setupChartAppearance();
         setupRecentList();
         setupClickListeners();
@@ -89,27 +91,85 @@ public class DashboardFragment extends Fragment {
     }
 
     private void setupClickListeners() {
-        binding.btnNewSale.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.salesFragment));
-        binding.btnNewPurchase.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.purchaseFragment));
-        binding.btnQuickInventory.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.itemsFragment));
-        binding.btnQuickReports.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.reportsFragment));
-        binding.cardAlertsBtn.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.notificationsFragment));
-        binding.btnReviewAlerts.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.notificationsFragment));
-        binding.cardLowStockKpi.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.notificationsFragment));
-        binding.tvViewLedger.setOnClickListener(v -> Navigation.findNavController(v).navigate(R.id.financeFragment));
+        binding.btnNewSale.setOnClickListener(v -> navigateIfAllowed(v, R.id.salesFragment));
+        binding.btnNewPurchase.setOnClickListener(v -> navigateIfAllowed(v, R.id.purchaseFragment));
+        binding.btnQuickInventory.setOnClickListener(v -> navigateIfAllowed(v, R.id.itemsFragment));
+        binding.btnQuickReports.setOnClickListener(v -> navigateIfAllowed(v, R.id.reportsFragment));
+        binding.cardAlertsBtn.setOnClickListener(v -> navigateIfAllowed(v, R.id.notificationsFragment));
+        binding.btnReviewAlerts.setOnClickListener(v -> navigateIfAllowed(v, R.id.notificationsFragment));
+        binding.cardLowStockKpi.setOnClickListener(v -> navigateIfAllowed(v, R.id.notificationsFragment));
+        binding.tvViewLedger.setOnClickListener(v -> navigateIfAllowed(v, R.id.financeFragment));
         binding.chipBranchSelector.setOnClickListener(v -> showBranchSwitcher());
     }
 
+    private void configureAccessControls() {
+        SessionManager session = SessionManager.getInstance();
+        boolean canSeeFinance = session.isAdmin() || session.canManageFinance();
+        boolean canSeeInventory = session.canManageMasters() || session.canManageInventory();
+        boolean canSeeRecentDocuments = session.canManageSales() || session.canManagePurchase();
+        boolean canSeeAlerts = session.canManageInventory() || session.canManagePurchase()
+                || session.canManageSales() || session.canManageMasters();
+        boolean hasQuickActions = session.canManageSales() || session.canManagePurchase()
+                || session.canManageMasters() || canSeeFinance;
+        boolean canSeeMetrics = canSeeInventory || session.canManageUsers() || canSeeFinance;
+
+        binding.cardFinancialSummary.setVisibility(canSeeFinance ? View.VISIBLE : View.GONE);
+        binding.cardSalesTrend.setVisibility(canSeeFinance ? View.VISIBLE : View.GONE);
+        binding.cardAlertsBtn.setVisibility(canSeeAlerts ? View.VISIBLE : View.GONE);
+        binding.btnNewSale.setVisibility(session.canManageSales() ? View.VISIBLE : View.GONE);
+        binding.btnNewPurchase.setVisibility(session.canManagePurchase() ? View.VISIBLE : View.GONE);
+        binding.btnQuickInventory.setVisibility(session.canManageMasters() ? View.VISIBLE : View.GONE);
+        binding.btnQuickReports.setVisibility(canSeeFinance ? View.VISIBLE : View.GONE);
+        binding.quickActionsTitle.setVisibility(hasQuickActions ? View.VISIBLE : View.GONE);
+        binding.quickActionsContainer.setVisibility(hasQuickActions ? View.VISIBLE : View.GONE);
+        binding.cardLowStockBanner.setVisibility(canSeeInventory ? View.VISIBLE : View.GONE);
+        binding.cardLowStockKpi.setVisibility(canSeeInventory ? View.VISIBLE : View.GONE);
+        binding.cardInventoryValue.setVisibility(canSeeInventory || canSeeFinance ? View.VISIBLE : View.GONE);
+        binding.cardTotalItems.setVisibility(canSeeInventory ? View.VISIBLE : View.GONE);
+        binding.cardActiveUsers.setVisibility(session.canManageUsers() ? View.VISIBLE : View.GONE);
+        binding.keyMetricsTitle.setVisibility(canSeeMetrics ? View.VISIBLE : View.GONE);
+        binding.recentActivityHeader.setVisibility(canSeeRecentDocuments ? View.VISIBLE : View.GONE);
+        binding.rvRecentActivity.setVisibility(canSeeRecentDocuments ? View.VISIBLE : View.GONE);
+        if (!canSeeRecentDocuments) binding.cardEmptyActivity.setVisibility(View.GONE);
+        binding.tvViewLedger.setVisibility(canSeeFinance ? View.VISIBLE : View.GONE);
+        binding.chipBranchSelector.setEnabled(session.canSwitchBranch());
+        binding.chipBranchSelector.setAlpha(session.canSwitchBranch() ? 1f : 0.72f);
+
+        View[] quickActions = {
+                binding.btnNewSale, binding.btnNewPurchase,
+                binding.btnQuickInventory, binding.btnQuickReports
+        };
+        long delay = 0;
+        for (View action : quickActions) {
+            if (action.getVisibility() == View.VISIBLE) {
+                action.setAlpha(0f);
+                action.setTranslationY(8f);
+                action.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(180).start();
+                delay += 35;
+            }
+        }
+    }
+
+    private void navigateIfAllowed(View anchor, int destinationId) {
+        if (!AccessControl.canAccess(destinationId, SessionManager.getInstance())) {
+            android.widget.Toast.makeText(requireContext(), R.string.access_denied, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Navigation.findNavController(anchor).navigate(destinationId);
+    }
+
     private void showBranchSwitcher() {
+        if (!SessionManager.getInstance().canSwitchBranch()) return;
         if (cachedBranches.isEmpty()) {
-            new MaterialAlertDialogBuilder(requireContext())
+            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
                     .setTitle("Branches")
-                    .setMessage("No active branches found yet. You can add branches in Administration → Branches.")
-                    .setPositiveButton("Manage Branches", (d, w) -> {
-                        if (getView() != null) Navigation.findNavController(getView()).navigate(R.id.branchManagerFragment);
-                    })
-                    .setNegativeButton("Close", null)
-                    .show();
+                    .setMessage("No active branches are available yet.");
+            if (SessionManager.getInstance().isAdmin()) {
+                builder.setPositiveButton("Manage Branches", (d, w) -> {
+                    if (getView() != null) navigateIfAllowed(getView(), R.id.branchManagerFragment);
+                });
+            }
+            builder.setNegativeButton("Close", null).show();
             return;
         }
         String[] labels = new String[cachedBranches.size()];
@@ -156,7 +216,9 @@ public class DashboardFragment extends Fragment {
         viewModel.getLowStockCount().observe(getViewLifecycleOwner(), count -> {
             int c = count != null ? count : 0;
             binding.textViewLowStockCount.setText(String.valueOf(c));
-            if (c > 0) {
+            boolean canSeeInventory = SessionManager.getInstance().canManageMasters()
+                    || SessionManager.getInstance().canManageInventory();
+            if (c > 0 && canSeeInventory) {
                 binding.cardLowStockBanner.setVisibility(View.VISIBLE);
                 binding.tvLowStockBannerText.setText(c == 1
                         ? "1 item is at or below reorder level"
@@ -180,6 +242,13 @@ public class DashboardFragment extends Fragment {
         viewModel.getTrendPoints().observe(getViewLifecycleOwner(), this::renderTrendChart);
 
         viewModel.getRecentDocuments().observe(getViewLifecycleOwner(), docs -> {
+            boolean canSeeRecentDocuments = SessionManager.getInstance().canManageSales()
+                    || SessionManager.getInstance().canManagePurchase();
+            if (!canSeeRecentDocuments) {
+                binding.rvRecentActivity.setVisibility(View.GONE);
+                binding.cardEmptyActivity.setVisibility(View.GONE);
+                return;
+            }
             boolean empty = docs == null || docs.isEmpty();
             binding.rvRecentActivity.setVisibility(empty ? View.GONE : View.VISIBLE);
             binding.cardEmptyActivity.setVisibility(empty ? View.VISIBLE : View.GONE);
