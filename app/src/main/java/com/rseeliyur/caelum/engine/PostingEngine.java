@@ -101,7 +101,7 @@ public class PostingEngine {
                 abortReason[0] = null;
 
                 // Keep a durable lock record so a retry can safely finish a partially completed post.
-                if (currentData.child(PENDING_LOCKS).child(doc.postingId).exists()) {
+                if (currentData.child(PENDING_LOCKS).child(doc.postingId).getValue() != null) {
                     abortReason[0] = "Posting already exists.";
                     return Transaction.abort();
                 }
