@@ -1,0 +1,140 @@
+{
+  "platform": {
+    "config": {
+      "maintenanceMode": false,
+      "maintenanceMessage": "",
+      "minSupportedVersionCode": 1,
+      "latestVersionCode": 1,
+      "updateUrl": "",
+      "featureFlags": {
+        "enableEscPosPrint": true,
+        "enableAnalyticsCharts": true,
+        "allowNewOrgSignup": false
+      }
+    },
+    "super_admins": {
+      "obK4R2qMHNhBxluMRqEOUbtMv452": true
+    }
+  },
+  "user_index": {
+    "obK4R2qMHNhBxluMRqEOUbtMv452": {
+      "orgId": "org_main",
+      "branchId": "br_main",
+      "roleType": "ORG_ADMIN"
+    }
+  },
+  "orgs": {
+    "org_main": {
+      "meta": {
+        "name": "Caelum Enterprise",
+        "legalName": "Caelum Enterprise LLC",
+        "currency": "USD",
+        "email": "admin@yourcompany.com",
+        "status": "ACTIVE",
+        "plan": "Enterprise"
+      },
+      "branches": {
+        "br_main": {
+          "branchId": "br_main",
+          "name": "Main Branch",
+          "code": "BR-001",
+          "active": true
+        },
+        "br_west": {
+          "branchId": "br_west",
+          "name": "Westside Retail",
+          "code": "BR-002",
+          "active": true
+        }
+      },
+      "roles": {
+        "admin": {
+          "id": "admin",
+          "name": "Administrator",
+          "description": "Full access to all modules",
+          "canManageMasters": true,
+          "canManagePurchase": true,
+          "canManageSales": true,
+          "canManageFinance": true,
+          "canManageInventory": true,
+          "canManageUsers": true,
+          "canPost": true,
+          "canVoid": true,
+          "canPrint": true
+        },
+        "manager": {
+          "id": "manager",
+          "name": "Branch Manager",
+          "description": "Operations, inventory, sales & reports",
+          "canManageMasters": true,
+          "canManagePurchase": true,
+          "canManageSales": true,
+          "canManageFinance": true,
+          "canManageInventory": true,
+          "canManageUsers": false,
+          "canPost": true,
+          "canVoid": true,
+          "canPrint": true
+        },
+        "sales": {
+          "id": "sales",
+          "name": "Sales Associate",
+          "description": "Create invoices & print receipts",
+          "canManageMasters": false,
+          "canManagePurchase": false,
+          "canManageSales": true,
+          "canManageFinance": false,
+          "canManageInventory": false,
+          "canManageUsers": false,
+          "canPost": true,
+          "canVoid": false,
+          "canPrint": true
+        }
+      },
+      "users": {
+        "obK4R2qMHNhBxluMRqEOUbtMv452": {
+          "uid": "obK4R2qMHNhBxluMRqEOUbtMv452",
+          "name": "Workspace Owner",
+          "email": "admin@yourcompany.com",
+          "orgId": "org_main",
+          "roleId": "admin",
+          "active": true
+        }
+      },
+      "items": {
+        "itm_scanner": {
+          "itemId": "itm_scanner",
+          "sku": "SKU-1001",
+          "barcode": "8901001001",
+          "name": "Wireless Barcode Scanner",
+          "category": "Hardware",
+          "unit": "Pcs",
+          "reorderLevel": 8,
+          "purchasePrice": 52.0,
+          "salePrice": 89.0,
+          "taxRate": 0.05,
+          "active": true
+        },
+        "itm_rolls": {
+          "itemId": "itm_rolls",
+          "sku": "SKU-2001",
+          "barcode": "8901002001",
+          "name": "Thermal Receipt Roll 80mm",
+          "category": "Supplies",
+          "unit": "Pack",
+          "reorderLevel": 12,
+          "purchasePrice": 14.0,
+          "salePrice": 24.5,
+          "taxRate": 0.05,
+          "active": true
+        }
+      },
+      "stock": {
+        "br_main": {
+          "itm_scanner": { "qtyOnHand": 24, "avgCost": 52.0, "reservedQty": 0, "lastUpdatedAt": 0, "lastTxId": "SEED" },
+          "itm_rolls": { "qtyOnHand": 5, "avgCost": 14.0, "reservedQty": 0, "lastUpdatedAt": 0, "lastTxId": "SEED" }
+        }
+      }
+    }
+  }
+}

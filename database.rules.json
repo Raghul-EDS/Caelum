@@ -1,0 +1,97 @@
+{
+  "rules": {
+    "platform": {
+      "config": {
+        ".read": "true",
+        ".write": "auth != null && (!data.exists() || root.child('platform/super_admins').child(auth.uid).exists())"
+      },
+      "super_admins": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && !root.child('platform/super_admins').exists()"
+        }
+      },
+      "logs": {
+        ".read": "auth != null && root.child('platform/super_admins').child(auth.uid).exists()",
+        ".write": "auth != null",
+        "$logId": {
+          ".validate": "newData.hasChildren(['level', 'message', 'timestamp'])"
+        }
+      }
+    },
+    "user_index": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || root.child('platform/super_admins').child(auth.uid).exists())",
+        ".write": "auth != null && ((auth.uid == $uid && !data.exists()) || root.child('platform/super_admins').child(auth.uid).exists() || (!data.exists() && newData.child('orgId').exists() && root.child('orgs').child(newData.child('orgId').val()).child('users').child(auth.uid).child('roleId').val() == 'admin') || (data.exists() && root.child('orgs').child(data.child('orgId').val()).child('users').child(auth.uid).child('roleId').val() == 'admin'))"
+      }
+    },
+    "orgs": {
+      ".read": "auth != null && root.child('platform/super_admins').child(auth.uid).exists()",
+      "$orgId": {
+        ".read": "auth != null && (root.child('user_index').child(auth.uid).child('orgId').val() == $orgId || root.child('platform/super_admins').child(auth.uid).exists())",
+        ".write": "auth != null && (!data.exists() || root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')",
+        "meta": {
+          ".write": "auth != null && (!data.exists() || root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
+        },
+        "branches": {
+          ".write": "auth != null && (!data.exists() || root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
+        },
+        "users": {
+          "$uid": {
+            ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || auth.uid == $uid || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
+          }
+        },
+        "login_passes": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid == $uid || root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')",
+            ".write": "auth != null && (auth.uid == $uid || root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
+          }
+        },
+        "roles": {
+          ".write": "auth != null && (!data.exists() || root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
+        },
+        "items": {
+          ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManageMasters').val() == true)"
+        },
+        "stock": {
+          "$branchId": {
+            ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManageInventory').val() == true || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManagePurchase').val() == true || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManageSales').val() == true)"
+          }
+        },
+        "documents": {
+          "$branchId": {
+            "purchases": {
+              ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || ((root.child('user_index').child(auth.uid).child('branchId').val() == $branchId || root.child('user_index').child(auth.uid).child('branchId').val() == null) && (root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManagePurchase').val() == true)))"
+            },
+            "sales": {
+              ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || ((root.child('user_index').child(auth.uid).child('branchId').val() == $branchId || root.child('user_index').child(auth.uid).child('branchId').val() == null) && (root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManageSales').val() == true)))"
+            },
+            "adjustments": {
+              ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || ((root.child('user_index').child(auth.uid).child('branchId').val() == $branchId || root.child('user_index').child(auth.uid).child('branchId').val() == null) && (root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManageInventory').val() == true)))"
+            }
+          }
+        },
+        "postings": {
+          "$postingId": {
+            ".write": "auth != null && !data.exists() && (root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canPost').val() == true)"
+          }
+        },
+        "ledger": {
+          "$branchId": {
+            ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || ((root.child('user_index').child(auth.uid).child('branchId').val() == $branchId || root.child('user_index').child(auth.uid).child('branchId').val() == null) && (root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canManageFinance').val() == true || root.child('orgs').child($orgId).child('roles').child(root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val()).child('canPost').val() == true)))"
+          }
+        },
+        "alerts": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid == $uid || root.child('platform/super_admins').child(auth.uid).exists())",
+            ".write": "auth != null && root.child('user_index').child(auth.uid).child('orgId').val() == $orgId"
+          }
+        },
+        "logs": {
+          ".read": "auth != null && (root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin' || root.child('platform/super_admins').child(auth.uid).exists())",
+          ".write": "auth != null && root.child('user_index').child(auth.uid).child('orgId').val() == $orgId"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/superAdminDashboardFragment"
+            android:icon="@drawable/ic_dashboard"
+            android:title="Platform Overview" />
+        <item
+            android:id="@+id/orgListFragment"
+            android:icon="@drawable/ic_building"
+            android:title="Organizations" />
+        <item
+            android:id="@+id/appControlFragment"
+            android:icon="@drawable/ic_settings"
+            android:title="App Control" />
+        <item
+            android:id="@+id/logListFragment"
+            android:icon="@drawable/ic_history"
+            android:title="System Logs" />
+    </group>
+    <item android:title="Account">
+        <menu>
+            <item
+                android:id="@+id/action_sign_out"
+                android:icon="@drawable/ic_logout"
+                android:title="Sign Out" />
+        </menu>
+    </item>
+</menu>

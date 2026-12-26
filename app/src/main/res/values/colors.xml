@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Light Palette: Crisp Slate & Royal Cobalt -->
+    <color name="md_theme_primary">#2563EB</color>
+    <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="md_theme_primaryContainer">#DBEAFE</color>
+    <color name="md_theme_onPrimaryContainer">#1E3A8A</color>
+
+    <color name="md_theme_secondary">#0F766E</color>
+    <color name="md_theme_onSecondary">#FFFFFF</color>
+    <color name="md_theme_secondaryContainer">#CCFBF1</color>
+    <color name="md_theme_onSecondaryContainer">#115E59</color>
+
+    <color name="md_theme_tertiary">#6D28D9</color>
+    <color name="md_theme_onTertiary">#FFFFFF</color>
+    <color name="md_theme_tertiaryContainer">#EDE9FE</color>
+    <color name="md_theme_onTertiaryContainer">#4C1D95</color>
+
+    <color name="md_theme_error">#DC2626</color>
+    <color name="md_theme_onError">#FFFFFF</color>
+    <color name="md_theme_errorContainer">#FEE2E2</color>
+    <color name="md_theme_onErrorContainer">#7F1D1D</color>
+
+    <color name="md_theme_background">#F4F6FA</color>
+    <color name="md_theme_onBackground">#0F172A</color>
+    <color name="md_theme_surface">#FFFFFF</color>
+    <color name="md_theme_onSurface">#0F172A</color>
+    <color name="md_theme_surfaceVariant">#EEF2F6</color>
+    <color name="md_theme_onSurfaceVariant">#64748B</color>
+    <color name="md_theme_outline">#CBD5E1</color>
+    <color name="md_theme_outlineVariant">#E2E8F0</color>
+    <color name="md_theme_surfaceContainerLowest">#FFFFFF</color>
+    <color name="md_theme_surfaceContainerLow">#F8FAFC</color>
+    <color name="md_theme_surfaceContainer">#F1F5F9</color>
+    <color name="md_theme_surfaceContainerHigh">#E8EDF4</color>
+    <color name="md_theme_surfaceContainerHighest">#E2E8F0</color>
+
+    <!-- Caelum Semantic Tokens (Light) -->
+    <color name="caelum_page_bg">#F4F6FA</color>
+    <color name="caelum_card_bg">#FFFFFF</color>
+    <color name="caelum_card_elevated">#F8FAFC</color>
+    <color name="caelum_stroke">#E2E8F0</color>
+    <color name="caelum_text_primary">#0F172A</color>
+    <color name="caelum_text_secondary">#64748B</color>
+    <color name="caelum_text_muted">#94A3B8</color>
+
+    <color name="caelum_hero_start">#1D4ED8</color>
+    <color name="caelum_hero_end">#4F46E5</color>
+    <color name="caelum_hero_on">#FFFFFF</color>
+    <color name="caelum_hero_on_muted">#DBEAFE</color>
+    <color name="caelum_hero_chip_bg">#33FFFFFF</color>
+
+    <color name="caelum_success">#059669</color>
+    <color name="caelum_success_container">#D1FAE5</color>
+    <color name="caelum_on_success_container">#065F46</color>
+
+    <color name="caelum_warning">#D97706</color>
+    <color name="caelum_warning_container">#FEF3C7</color>
+    <color name="caelum_on_warning_container">#92400E</color>
+
+    <color name="caelum_danger">#DC2626</color>
+    <color name="caelum_danger_container">#FEE2E2</color>
+    <color name="caelum_on_danger_container">#991B1B</color>
+
+    <color name="caelum_info">#2563EB</color>
+    <color name="caelum_info_container">#DBEAFE</color>
+    <color name="caelum_on_info_container">#1E40AF</color>
+
+    <color name="caelum_violet">#7C3AED</color>
+    <color name="caelum_violet_container">#EDE9FE</color>
+    <color name="caelum_on_violet_container">#5B21B6</color>
+
+    <color name="caelum_nav_bar_bg">#FFFFFF</color>
+    <color name="caelum_nav_indicator">#DBEAFE</color>
+    <color name="caelum_chart_grid">#E2E8F0</color>
+</resources>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/dashboardFragment">
+
+    <fragment
+        android:id="@+id/dashboardFragment"
+        android:name="com.rseeliyur.caelum.ui.dashboard.DashboardFragment"
+        android:label="Dashboard"
+        tools:layout="@layout/fragment_dashboard" />
+
+    <fragment
+        android:id="@+id/itemsFragment"
+        android:name="com.rseeliyur.caelum.ui.masters.ItemsFragment"
+        android:label="Inventory"
+        tools:layout="@layout/fragment_items">
+        <action
+            android:id="@+id/action_itemsFragment_to_itemEditorFragment"
+            app:destination="@id/itemEditorFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/itemEditorFragment"
+        android:name="com.rseeliyur.caelum.ui.masters.ItemEditorFragment"
+        android:label="Item Details"
+        tools:layout="@layout/fragment_item_editor">
+        <argument
+            android:name="itemId"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/purchaseFragment"
+        android:name="com.rseeliyur.caelum.ui.purchase.PurchaseFragment"
+        android:label="Purchase Orders"
+        tools:layout="@layout/fragment_purchase" />
+
+    <fragment
+        android:id="@+id/salesFragment"
+        android:name="com.rseeliyur.caelum.ui.sales.SalesFragment"
+        android:label="Sales Invoices"
+        tools:layout="@layout/fragment_sales" />
+
+    <fragment
+        android:id="@+id/reportsFragment"
+        android:name="com.rseeliyur.caelum.ui.reports.ReportsFragment"
+        android:label="Reports &amp; Analytics"
+        tools:layout="@layout/fragment_reports" />
+
+    <fragment
+        android:id="@+id/financeFragment"
+        android:name="com.rseeliyur.caelum.ui.finance.FinanceFragment"
+        android:label="Finance Ledger"
+        tools:layout="@layout/fragment_finance" />
+
+    <fragment
+        android:id="@+id/notificationsFragment"
+        android:name="com.rseeliyur.caelum.ui.notifications.NotificationsFragment"
+        android:label="Alerts &amp; Activity"
+        tools:layout="@layout/fragment_notifications" />
+
+    <fragment
+        android:id="@+id/adjustmentFragment"
+        android:name="com.rseeliyur.caelum.ui.inventory.AdjustmentFragment"
+        android:label="Stock Adjustment"
+        tools:layout="@layout/fragment_stock_adjustment" />
+
+    <fragment
+        android:id="@+id/orgProfileFragment"
+        android:name="com.rseeliyur.caelum.ui.org.OrgProfileFragment"
+        android:label="Company Profile"
+        tools:layout="@layout/fragment_org_profile" />
+
+    <fragment
+        android:id="@+id/branchManagerFragment"
+        android:name="com.rseeliyur.caelum.ui.org.BranchManagerFragment"
+        android:label="Branches"
+        tools:layout="@layout/fragment_branch_manager" />
+
+    <fragment
+        android:id="@+id/usersRolesFragment"
+        android:name="com.rseeliyur.caelum.ui.auth.UsersRolesFragment"
+        android:label="Users &amp; Roles"
+        tools:layout="@layout/fragment_users_roles">
+        <action
+            android:id="@+id/action_usersRolesFragment_to_roleEditorFragment"
+            app:destination="@id/roleEditorFragment" />
+        <action
+            android:id="@+id/action_usersRolesFragment_to_userEditorFragment"
+            app:destination="@id/userEditorFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/roleEditorFragment"
+        android:name="com.rseeliyur.caelum.ui.auth.RoleEditorFragment"
+        android:label="Role Permissions"
+        tools:layout="@layout/fragment_role_editor">
+        <argument
+            android:name="roleId"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/userEditorFragment"
+        android:name="com.rseeliyur.caelum.ui.auth.UserEditorFragment"
+        android:label="User Profile"
+        tools:layout="@layout/fragment_user_editor">
+        <argument
+            android:name="userId"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/logListFragment"
+        android:name="com.rseeliyur.caelum.ui.superadmin.LogListFragment"
+        android:label="System Logs"
+        tools:layout="@layout/fragment_log_list" />
+
+</navigation>

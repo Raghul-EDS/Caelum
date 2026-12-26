@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph_super_admin"
+    app:startDestination="@id/superAdminDashboardFragment">
+
+    <fragment
+        android:id="@+id/superAdminDashboardFragment"
+        android:name="com.rseeliyur.caelum.ui.superadmin.SuperAdminDashboardFragment"
+        android:label="Super Admin Console"
+        tools:layout="@layout/fragment_super_admin_dashboard" />
+
+    <fragment
+        android:id="@+id/orgListFragment"
+        android:name="com.rseeliyur.caelum.ui.superadmin.OrgListFragment"
+        android:label="Organizations"
+        tools:layout="@layout/fragment_org_list" />
+
+    <fragment
+        android:id="@+id/appControlFragment"
+        android:name="com.rseeliyur.caelum.ui.superadmin.AppControlFragment"
+        android:label="App Control Center"
+        tools:layout="@layout/fragment_app_control" />
+
+    <fragment
+        android:id="@+id/logListFragment"
+        android:name="com.rseeliyur.caelum.ui.superadmin.LogListFragment"
+        android:label="System Logs"
+        tools:layout="@layout/fragment_log_list" />
+</navigation>

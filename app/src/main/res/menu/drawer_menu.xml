@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:title="Operations">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@id/dashboardFragment"
+                    android:icon="@drawable/ic_dashboard"
+                    android:title="Dashboard" />
+                <item
+                    android:id="@id/itemsFragment"
+                    android:icon="@drawable/ic_inventory"
+                    android:title="Inventory Master" />
+                <item
+                    android:id="@id/purchaseFragment"
+                    android:icon="@drawable/ic_purchase"
+                    android:title="Purchase Orders" />
+                <item
+                    android:id="@id/salesFragment"
+                    android:icon="@drawable/ic_sales"
+                    android:title="Sales Invoices" />
+                <item
+                    android:id="@id/adjustmentFragment"
+                    android:icon="@drawable/ic_edit"
+                    android:title="Stock Adjustments" />
+            </group>
+        </menu>
+    </item>
+    <item android:title="Insights &amp; Finance">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@id/reportsFragment"
+                    android:icon="@drawable/ic_reports"
+                    android:title="Reports &amp; Analytics" />
+                <item
+                    android:id="@id/financeFragment"
+                    android:icon="@drawable/ic_finance"
+                    android:title="Finance Ledger" />
+                <item
+                    android:id="@id/notificationsFragment"
+                    android:icon="@drawable/ic_notifications"
+                    android:title="Alerts &amp; Activity" />
+            </group>
+        </menu>
+    </item>
+    <item android:title="Administration">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@id/orgProfileFragment"
+                    android:icon="@drawable/ic_building"
+                    android:title="Company Profile" />
+                <item
+                    android:id="@id/branchManagerFragment"
+                    android:icon="@drawable/ic_store"
+                    android:title="Branches" />
+                <item
+                    android:id="@id/usersRolesFragment"
+                    android:icon="@drawable/ic_users"
+                    android:title="Users &amp; Roles" />
+                <item
+                    android:id="@id/logListFragment"
+                    android:icon="@drawable/ic_history"
+                    android:title="System Logs" />
+            </group>
+        </menu>
+    </item>
+    <item android:title="Account">
+        <menu>
+            <item
+                android:id="@+id/action_report_bug"
+                android:icon="@drawable/ic_warning"
+                android:title="Report a Problem" />
+            <item
+                android:id="@+id/action_sign_out"
+                android:icon="@drawable/ic_logout"
+                android:title="Sign Out" />
+        </menu>
+    </item>
+</menu>

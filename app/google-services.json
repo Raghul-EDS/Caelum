@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "178137806717",
+    "project_id": "caelum-erp",
+    "storage_bucket": "caelum-erp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:178137806717:android:d636bf98bb8e5092f4be14",
+        "android_client_info": {
+          "package_name": "com.rseeliyur.caelum"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUcf947D4d2up0hC6NpR3yaAzxSVW4o_0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
