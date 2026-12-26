@@ -135,6 +135,7 @@ public class UsersRolesFragment extends Fragment {
         updates.put(FirebasePaths.getUsersPath(orgId) + "/" + user.uid, null);
         updates.put(FirebasePaths.USER_INDEX + "/" + user.uid, null);
         updates.put(FirebasePaths.getLoginPassesPath(orgId) + "/" + user.uid, null);
+        updates.put(FirebasePaths.getRemovedUsersPath(orgId) + "/" + user.uid, true);
         FirebaseUtil.getDatabase().getReference().updateChildren(updates, (error, reference) -> {
             if (getContext() == null) return;
             if (error != null) {

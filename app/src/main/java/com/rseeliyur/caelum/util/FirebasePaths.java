@@ -18,6 +18,10 @@ public class FirebasePaths {
         return getOrgPath(orgId) + "/users";
     }
 
+    public static String getRemovedUsersPath(String orgId) {
+        return getOrgPath(orgId) + "/removed_users";
+    }
+
     public static String getBranchesPath(String orgId) {
         return getOrgPath(orgId) + "/branches";
     }
