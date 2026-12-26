@@ -99,8 +99,11 @@
 
             <TextView
                 android:id="@+id/tvLogDevice"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
                 android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                 android:textColor="@color/caelum_text_muted"
                 tools:text="Pixel 7 Pro (Android 14)" />

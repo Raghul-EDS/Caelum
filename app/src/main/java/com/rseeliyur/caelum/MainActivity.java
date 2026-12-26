@@ -126,8 +126,12 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("Send Report", (d, w) -> {
                     String msg = input.getText() != null ? input.getText().toString().trim() : "";
                     if (!msg.isEmpty()) {
-                        Logger.i("UserReport", "User Case: " + msg);
-                        Toast.makeText(this, "Report submitted. Thank you!", Toast.LENGTH_SHORT).show();
+                        Logger.reportCase("UserReport", msg, saved -> {
+                            String result = saved
+                                    ? "Report saved on this device and will sync when connected."
+                                    : "Unable to save the report on this device.";
+                            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+                        });
                     }
                 })
                 .setNegativeButton("Cancel", null)

@@ -34,6 +34,7 @@ public class SessionManager {
         if (selectedBranchId == null && user != null && user.branchId != null) {
             setSelectedBranch(user.branchId, user.branchId);
         }
+        Logger.syncPendingLogs();
     }
 
     public User getCurrentUser() {
@@ -45,6 +46,7 @@ public class SessionManager {
         if (selectedBranchId == null && index != null && index.branchId != null) {
             setSelectedBranch(index.branchId, index.branchId);
         }
+        Logger.syncPendingLogs();
     }
 
     public UserIndex getUserIndex() {
