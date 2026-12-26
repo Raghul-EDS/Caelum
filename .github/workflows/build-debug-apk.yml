@@ -35,6 +35,29 @@ jobs:
             "platforms;android-36" \
             "build-tools;36.0.0"
 
+      - name: Prepare persistent APK signing key
+        env:
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_SIGNING_KEYSTORE_BASE64" || \
+                -z "$ANDROID_SIGNING_KEYSTORE_PASSWORD" || \
+                -z "$ANDROID_SIGNING_KEY_ALIAS" || \
+                -z "$ANDROID_SIGNING_KEY_PASSWORD" ]]; then
+            echo "::error::Configure the four ANDROID_SIGNING_* repository secrets using the existing app signing keystore."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/caelum-signing-key.jks"
+          umask 077
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          echo "CAELUM_SIGNING_STORE_FILE=$keystore" >> "$GITHUB_ENV"
+          echo "CAELUM_SIGNING_STORE_PASSWORD=$ANDROID_SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "CAELUM_SIGNING_KEY_ALIAS=$ANDROID_SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "CAELUM_SIGNING_KEY_PASSWORD=$ANDROID_SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Build debug APK
         run: |
           chmod +x gradlew
@@ -59,3 +82,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --title "Caelum $GITHUB_REF_NAME" --generate-notes
           fi
           gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/caelum-signing-key.jks"

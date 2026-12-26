@@ -3,6 +3,16 @@ plugins {
     alias(libs.plugins.google.gms.google.services)
 }
 
+val signingStoreFile = System.getenv("CAELUM_SIGNING_STORE_FILE")
+val signingStorePassword = System.getenv("CAELUM_SIGNING_STORE_PASSWORD")
+val signingKeyAlias = System.getenv("CAELUM_SIGNING_KEY_ALIAS")
+val signingKeyPassword = System.getenv("CAELUM_SIGNING_KEY_PASSWORD")
+val signingValues = listOf(signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword)
+val hasPersistentSigning = signingValues.all { !it.isNullOrBlank() }
+if (signingValues.any { !it.isNullOrBlank() } && !hasPersistentSigning) {
+    throw GradleException("All CAELUM_SIGNING_* values must be configured together.")
+}
+
 android {
     namespace = "com.rseeliyur.caelum"
     compileSdk = 36
@@ -23,9 +33,26 @@ android {
         }
     }
 
+    if (hasPersistentSigning) {
+        signingConfigs.create("persistent") {
+            storeFile = file(signingStoreFile!!)
+            storePassword = signingStorePassword
+            keyAlias = signingKeyAlias
+            keyPassword = signingKeyPassword
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasPersistentSigning) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (hasPersistentSigning) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
