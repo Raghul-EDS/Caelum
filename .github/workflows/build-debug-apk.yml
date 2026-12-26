@@ -94,9 +94,10 @@ jobs:
               env_file.write(f"CAELUM_SIGNING_KEY_ALIAS={bundle['keyAlias']}\n")
               env_file.write(f"CAELUM_SIGNING_KEY_PASSWORD={bundle['keyPassword']}\n")
           PY
+          mapfile -t signing_values < <(python3 -c 'import json,sys; bundle=json.load(sys.stdin); print(bundle["storePassword"]); print(bundle["keyAlias"])' <<< "$ANDROID_SIGNING_BUNDLE")
           keytool -list -keystore "$keystore" \
-            -storepass "$(python3 -c 'import json,sys; print(json.load(sys.stdin)[\"storePassword\"])' <<< "$ANDROID_SIGNING_BUNDLE")" \
-            -alias "$(python3 -c 'import json,sys; print(json.load(sys.stdin)[\"keyAlias\"])' <<< "$ANDROID_SIGNING_BUNDLE")" >/dev/null
+            -storepass "${signing_values[0]}" \
+            -alias "${signing_values[1]}" >/dev/null
 
       - name: Build debug APK
         run: |
