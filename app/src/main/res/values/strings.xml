@@ -17,4 +17,5 @@
     <string name="share_logs_title">Export Debug Logs</string>
     <string name="all_branches">All branches</string>
     <string name="user_role_branch_format">%1$s · %2$s</string>
+    <string name="app_tagline">Build better operations</string>
 </resources>
