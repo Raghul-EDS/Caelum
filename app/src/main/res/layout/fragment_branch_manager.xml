@@ -15,6 +15,16 @@
         android:paddingBottom="88dp"
         tools:listitem="@layout/item_branch_row" />
 
+    <TextView
+        android:id="@+id/emptyBranches"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="No branches found"
+        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+        android:textColor="@color/caelum_text_secondary"
+        android:visibility="gone" />
+
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fab_add_branch"
         android:layout_width="wrap_content"

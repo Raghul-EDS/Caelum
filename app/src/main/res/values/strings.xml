@@ -15,4 +15,6 @@
     <string name="no_logs_to_export">No logs to export</string>
     <string name="export_failed">Export failed: %1$s</string>
     <string name="share_logs_title">Export Debug Logs</string>
+    <string name="all_branches">All branches</string>
+    <string name="user_role_branch_format">%1$s · %2$s</string>
 </resources>
