@@ -47,8 +47,12 @@ jobs:
                 -z "$ANDROID_SIGNING_KEYSTORE_PASSWORD" || \
                 -z "$ANDROID_SIGNING_KEY_ALIAS" || \
                 -z "$ANDROID_SIGNING_KEY_PASSWORD" ]]; then
-            echo "::error::Configure the four ANDROID_SIGNING_* repository secrets using the existing app signing keystore."
-            exit 1
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::Configure the four ANDROID_SIGNING_* repository secrets with the existing app signing keystore before publishing a release."
+              exit 1
+            fi
+            echo "::warning::No persistent signing key; this non-release build will use a temporary debug key."
+            exit 0
           fi
           keystore="$RUNNER_TEMP/caelum-signing-key.jks"
           umask 077

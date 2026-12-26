@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.animation.OvershootInterpolator;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
@@ -35,6 +36,7 @@ public class SplashActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivitySplashBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        animateBrand();
 
         viewModel = new ViewModelProvider(this).get(SplashViewModel.class);
         userRepository = new UserRepository();
@@ -42,6 +44,46 @@ public class SplashActivity extends AppCompatActivity {
         // Ensure splash never hangs if Firebase is slow or offline
         timeoutHandler.postDelayed(fallbackRunnable, 3500);
         observeConfig();
+    }
+
+    private void animateBrand() {
+        binding.ivLogo.setAlpha(0f);
+        binding.ivLogo.setScaleX(0.78f);
+        binding.ivLogo.setScaleY(0.78f);
+        binding.ivLogo.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(650)
+                .setInterpolator(new OvershootInterpolator(0.8f))
+                .start();
+
+        binding.brandAccent.setAlpha(0f);
+        binding.brandAccent.setScaleX(0f);
+        binding.brandAccent.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .setDuration(420)
+                .setStartDelay(120)
+                .start();
+
+        binding.tvAppName.setAlpha(0f);
+        binding.tvAppName.setTranslationY(12f);
+        binding.tvAppName.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(420)
+                .setStartDelay(180)
+                .start();
+
+        binding.tvTagline.setAlpha(0f);
+        binding.tvTagline.setTranslationY(8f);
+        binding.tvTagline.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(420)
+                .setStartDelay(260)
+                .start();
     }
 
     private void observeConfig() {

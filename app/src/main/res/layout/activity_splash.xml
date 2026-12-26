@@ -19,19 +19,17 @@
 
         <ImageView
             android:id="@+id/iv_logo"
-            android:layout_width="76dp"
-            android:layout_height="76dp"
+            android:layout_width="88dp"
+            android:layout_height="88dp"
             android:contentDescription="@string/app_name"
             android:src="@drawable/ic_caelum_logo" />
 
-        <com.airbnb.lottie.LottieAnimationView
-            android:id="@+id/lottie_splash"
-            android:layout_width="140dp"
-            android:layout_height="100dp"
-            android:layout_marginTop="4dp"
-            app:lottie_autoPlay="true"
-            app:lottie_loop="true"
-            app:lottie_rawRes="@raw/splash_animation" />
+        <View
+            android:id="@+id/brand_accent"
+            android:layout_width="52dp"
+            android:layout_height="4dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_splash_accent" />
 
         <TextView
             android:id="@+id/tv_app_name"
@@ -43,12 +41,25 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tv_tagline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
             android:text="@string/app_tagline"
             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
             android:textColor="@color/caelum_text_secondary" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_badge_info"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp"
+            android:text="Sales  ·  Inventory  ·  Teams"
+            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+            android:textColor="@color/caelum_on_info_container"
+            android:textStyle="bold" />
 
     </LinearLayout>
 
@@ -58,6 +69,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="48dp"
         android:indeterminate="true"
+        android:minHeight="4dp"
         app:indicatorColor="@color/md_theme_primary"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -69,7 +81,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="20dp"
-        android:text="Syncing workspace..."
+        android:text="Getting your workspace ready"
         android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
         android:textColor="@color/caelum_text_muted"
         app:layout_constraintBottom_toBottomOf="parent"

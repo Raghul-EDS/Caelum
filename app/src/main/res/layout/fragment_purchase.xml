@@ -45,9 +45,11 @@
             android:clickable="true"
             android:focusable="true"
             android:maxLines="1"
+            android:minHeight="48dp"
             android:paddingHorizontal="10dp"
             android:paddingVertical="5dp"
-            android:text="● Synced"
+            android:gravity="center"
+            android:text="✓ Synced"
             android:textColor="@color/caelum_on_success_container"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -90,6 +92,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:singleLine="true"
+                        android:inputType="textCapWords"
+                        android:imeOptions="actionDone"
                         android:text="General Supplier" />
                 </com.google.android.material.textfield.TextInputLayout>
 
@@ -98,11 +102,11 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_icon_violet"
+                    android:background="@drawable/bg_icon_info"
                     android:contentDescription="Scan barcode"
                     android:padding="12dp"
                     android:src="@drawable/ic_barcode"
-                    app:tint="@color/caelum_violet" />
+                    app:tint="@color/caelum_info" />
 
                 <ImageButton
                     android:id="@+id/fabAddLine"
@@ -259,12 +263,17 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnClear"
                         style="@style/Widget.Caelum.Button.Outlined"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_marginEnd="6dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Clear" />
+                        android:minWidth="48dp"
+                        android:contentDescription="Clear current purchase"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
+                        app:icon="@drawable/ic_delete"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconTint="@color/caelum_danger" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPost"
@@ -273,7 +282,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:text="Save Fast" />
+                        android:text="Save order" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPostAndPrint"
@@ -281,7 +290,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1.35"
-                        android:text="Post &amp; Print"
+                        android:text="Save &amp; print"
                         app:icon="@drawable/ic_print"
                         app:iconGravity="textStart" />
                 </LinearLayout>

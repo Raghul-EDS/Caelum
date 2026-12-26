@@ -51,6 +51,10 @@ public class QuickPosItemAdapter extends RecyclerView.Adapter<QuickPosItemAdapte
         double price = usePurchasePrice ? item.purchasePrice : item.salePrice;
         holder.binding.tvQuickPrice.setText(FormatUtil.currency(price));
         holder.itemView.setOnClickListener(v -> {
+            v.animate().cancel();
+            v.setScaleX(0.96f);
+            v.setScaleY(0.96f);
+            v.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
             if (listener != null) listener.onQuickAdd(item);
         });
     }

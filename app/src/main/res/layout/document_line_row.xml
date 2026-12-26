@@ -66,7 +66,7 @@
 
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_badge_info"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
@@ -74,8 +74,8 @@
 
                 <ImageButton
                     android:id="@+id/btn_qty_minus"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Decrease quantity"
                     android:src="@drawable/ic_remove"
@@ -95,8 +95,8 @@
 
                 <ImageButton
                     android:id="@+id/btn_qty_plus"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Increase quantity"
                     android:src="@drawable/ic_add"
@@ -110,8 +110,8 @@
 
             <ImageButton
                 android:id="@+id/btn_remove_line"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Remove line"
                 android:src="@drawable/ic_delete"

@@ -254,8 +254,13 @@ public class SalesFragment extends Fragment {
         viewModel.getTaxTotal().observe(getViewLifecycleOwner(), tax ->
                 binding.tvTax.setText("Tax: " + FormatUtil.currency(tax != null ? tax : 0.0)));
 
-        viewModel.getTotalAmount().observe(getViewLifecycleOwner(), total ->
-                binding.textViewTotal.setText(FormatUtil.currency(total != null ? total : 0.0)));
+        viewModel.getTotalAmount().observe(getViewLifecycleOwner(), total -> {
+            binding.textViewTotal.setText(FormatUtil.currency(total != null ? total : 0.0));
+            binding.textViewTotal.animate().cancel();
+            binding.textViewTotal.setScaleX(0.96f);
+            binding.textViewTotal.setScaleY(0.96f);
+            binding.textViewTotal.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+        });
 
         viewModel.getRecentSales().observe(getViewLifecycleOwner(), docs -> {
             boolean empty = docs == null || docs.isEmpty();

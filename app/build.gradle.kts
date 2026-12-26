@@ -88,7 +88,6 @@ dependencies {
     implementation(libs.navigation.ui)
 
     // UI/UX Libraries
-    implementation(libs.lottie)
     implementation(libs.glide)
     annotationProcessor(libs.glide.compiler)
     implementation(libs.shimmer)
