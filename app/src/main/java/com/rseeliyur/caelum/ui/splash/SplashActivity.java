@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.rseeliyur.caelum.MainActivity;
+import com.rseeliyur.caelum.BuildConfig;
 import com.rseeliyur.caelum.databinding.ActivitySplashBinding;
 import com.rseeliyur.caelum.repository.UserRepository;
 import com.rseeliyur.caelum.ui.auth.LoginActivity;
@@ -61,7 +62,7 @@ public class SplashActivity extends AppCompatActivity {
                 return;
             }
 
-            int currentVersionCode = 1;
+            int currentVersionCode = BuildConfig.VERSION_CODE;
             if (currentVersionCode < config.minSupportedVersionCode) {
                 binding.progressBar.setVisibility(View.GONE);
                 new MaterialAlertDialogBuilder(this)

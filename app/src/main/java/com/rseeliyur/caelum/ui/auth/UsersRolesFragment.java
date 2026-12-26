@@ -11,6 +11,8 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.android.material.tabs.TabLayout;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -61,7 +63,7 @@ public class UsersRolesFragment extends Fragment {
             Navigation.findNavController(requireView()).navigate(R.id.action_usersRolesFragment_to_userEditorFragment, args);
         }, user -> {
             UserAccessBottomSheet.newInstance(user).show(getChildFragmentManager(), "UserAccessQr");
-        });
+        }, SessionManager.getInstance().isAdmin() ? this::confirmRemoveUser : null);
 
         roleAdapter = new RoleAdapter(role -> {
             Bundle args = new Bundle();
@@ -95,6 +97,53 @@ public class UsersRolesFragment extends Fragment {
                 Navigation.findNavController(requireView()).navigate(R.id.action_usersRolesFragment_to_userEditorFragment);
             } else {
                 Navigation.findNavController(requireView()).navigate(R.id.action_usersRolesFragment_to_roleEditorFragment);
+            }
+        });
+    }
+
+    private void confirmRemoveUser(User user) {
+        if (binding == null || user == null || user.uid == null) return;
+        String currentUid = FirebaseAuth.getInstance().getUid();
+        if (user.uid.equals(currentUid)) {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Cannot remove yourself")
+                    .setMessage("Ask another administrator to remove this account.")
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+
+        String name = user.name != null && !user.name.trim().isEmpty() ? user.name : user.email;
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Remove team member?")
+                .setMessage("Remove " + (name != null ? name : "this user")
+                        + " from this workspace? They will lose workspace access. Their Firebase sign-in account is not deleted.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> removeUser(user))
+                .show();
+    }
+
+    private void removeUser(User user) {
+        if (binding == null || user.uid == null || user.uid.isEmpty()) return;
+        String orgId = SessionManager.getInstance().getOrgId();
+        if (orgId == null || orgId.isEmpty()) {
+            android.widget.Toast.makeText(requireContext(), "No workspace is selected.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        java.util.Map<String, Object> updates = new java.util.HashMap<>();
+        updates.put(FirebasePaths.getUsersPath(orgId) + "/" + user.uid, null);
+        updates.put(FirebasePaths.USER_INDEX + "/" + user.uid, null);
+        updates.put(FirebasePaths.getLoginPassesPath(orgId) + "/" + user.uid, null);
+        FirebaseUtil.getDatabase().getReference().updateChildren(updates, (error, reference) -> {
+            if (getContext() == null) return;
+            if (error != null) {
+                com.rseeliyur.caelum.util.Logger.e("UsersRolesFragment", "Failed to remove team member", error.toException());
+                android.widget.Toast.makeText(requireContext(), "Could not remove member: " + error.getMessage(),
+                        android.widget.Toast.LENGTH_LONG).show();
+            } else {
+                android.widget.Toast.makeText(requireContext(), "Member removed from workspace",
+                        android.widget.Toast.LENGTH_SHORT).show();
             }
         });
     }

@@ -9,6 +9,8 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.MutableData;
 import com.google.firebase.database.Transaction;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 import com.rseeliyur.caelum.model.Document;
 import com.rseeliyur.caelum.model.Journal;
 import com.rseeliyur.caelum.model.PostingLock;
@@ -17,7 +19,9 @@ import com.rseeliyur.caelum.model.StockMovement;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.Logger;
+import com.rseeliyur.caelum.util.SessionManager;
 
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +30,9 @@ import java.util.Map;
 public class PostingEngine {
 
     private static final String TAG = "PostingEngine";
+    private static final String PENDING_LOCKS = "__pendingPostingLocks";
+    private static final Type UPDATE_MAP_TYPE = new TypeToken<HashMap<String, Object>>() {}.getType();
+    private static final Gson GSON = new Gson();
 
     public interface PostingCallback {
         void onSuccess(String postingId);
@@ -55,6 +62,14 @@ public class PostingEngine {
             return;
         }
         boolean isAdjust = "ADJUST".equals(doc.type);
+        SessionManager session = SessionManager.getInstance();
+        if (!session.canPost()
+                || ("SALE".equals(doc.type) && !session.canManageSales())
+                || ("PURCHASE".equals(doc.type) && !session.canManagePurchase())
+                || (isAdjust && !session.canManageInventory())) {
+            callback.onError("Your role is not allowed to post this transaction.");
+            return;
+        }
         for (Document.DocumentLine line : doc.lines) {
             if (line.itemId == null || line.unitPrice < 0 || (isAdjust ? line.quantity < 0 : line.quantity <= 0)) {
                 Logger.e(TAG, "Post aborted: Invalid line item qty/price. Item ID: " + line.itemId);
@@ -65,16 +80,29 @@ public class PostingEngine {
 
         final String[] abortReason = new String[1];
         DatabaseReference orgRef = database.getReference(FirebasePaths.getOrgPath(orgId));
+        DatabaseReference stockRef = database.getReference(FirebasePaths.getStockPath(orgId, branchId));
 
-        orgRef.runTransaction(new Transaction.Handler() {
+        orgRef.child("postings").child(doc.postingId).get().addOnCompleteListener(existingPosting -> {
+            if (!existingPosting.isSuccessful()) {
+                String message = existingPosting.getException() != null
+                        ? existingPosting.getException().getMessage() : "Could not verify posting status.";
+                callback.onError(message);
+                return;
+            }
+            if (existingPosting.getResult() != null && existingPosting.getResult().exists()) {
+                callback.onError("Duplicate posting prevented.");
+                return;
+            }
+
+            stockRef.runTransaction(new Transaction.Handler() {
             @NonNull
             @Override
             public Transaction.Result doTransaction(@NonNull MutableData currentData) {
                 abortReason[0] = null;
 
-                // 1. Idempotency Check
-                if (currentData.child("postings").child(doc.postingId).getValue() != null) {
-                    abortReason[0] = "Duplicate posting prevented.";
+                // Keep a durable lock record so a retry can safely finish a partially completed post.
+                if (currentData.child(PENDING_LOCKS).child(doc.postingId).exists()) {
+                    abortReason[0] = "Posting already exists.";
                     return Transaction.abort();
                 }
 
@@ -86,7 +114,7 @@ public class PostingEngine {
                 double totalAdjustValueDelta = 0;
 
                 for (Document.DocumentLine line : doc.lines) {
-                    MutableData stockData = currentData.child("stock").child(branchId).child(line.itemId);
+                    MutableData stockData = currentData.child(line.itemId);
                     Stock stock = stockData.getValue(Stock.class);
                     if (stock == null) stock = new Stock(0, 0, 0, 0, null);
 
@@ -174,24 +202,63 @@ public class PostingEngine {
                 doc.status = "POSTED";
                 updates.put(docPath, doc);
 
-                for (Map.Entry<String, Object> entry : updates.entrySet()) {
-                    currentData.child(entry.getKey()).setValue(entry.getValue());
-                }
+                currentData.child(PENDING_LOCKS).child(doc.postingId).child("status").setValue("PENDING");
+                currentData.child(PENDING_LOCKS).child(doc.postingId).child("payload")
+                        .setValue(GSON.toJson(updates));
 
                 return Transaction.success(currentData);
             }
 
             @Override
             public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot currentData) {
-                if (committed) {
-                    Logger.i(TAG, "Posted " + doc.type + ": " + doc.docId);
-                    callback.onSuccess(doc.postingId);
+                DataSnapshot lock = currentData != null
+                        ? currentData.child(PENDING_LOCKS).child(doc.postingId) : null;
+                String status = lock != null ? lock.child("status").getValue(String.class) : null;
+                if ("COMPLETED".equals(status)) {
+                    callback.onError("Duplicate posting prevented.");
+                    return;
+                }
+                String payload = lock != null ? lock.child("payload").getValue(String.class) : null;
+                if (committed || ("PENDING".equals(status) && payload != null)) {
+                    if (payload == null) {
+                        callback.onError("Posting is pending but its recovery data is missing.");
+                        return;
+                    }
+                    completePendingPosting(orgRef, stockRef, doc, payload, callback);
                 } else {
                     String reason = abortReason[0] != null ? abortReason[0]
                             : (error != null ? error.getMessage() : "Transaction failed");
                     Logger.e(TAG, "Post failed for " + doc.docId + ": " + reason);
                     callback.onError(reason);
                 }
+            }
+            });
+        });
+    }
+
+    private void completePendingPosting(DatabaseReference orgRef, DatabaseReference stockRef,
+                                        Document doc, String payload, PostingCallback callback) {
+        final Map<String, Object> updates;
+        try {
+            updates = GSON.fromJson(payload, UPDATE_MAP_TYPE);
+        } catch (Exception e) {
+            callback.onError("Could not recover the pending posting: " + e.getMessage());
+            return;
+        }
+        if (updates == null || updates.isEmpty()) {
+            callback.onError("Pending posting recovery data is empty.");
+            return;
+        }
+        String lockPath = "stock/" + stockRef.getKey() + "/" + PENDING_LOCKS + "/" + doc.postingId;
+        updates.put(lockPath + "/status", "COMPLETED");
+        updates.put(lockPath + "/payload", null);
+        orgRef.updateChildren(updates, (error, reference) -> {
+            if (error != null) {
+                Logger.e(TAG, "Could not finalize posting " + doc.docId + ": " + error.getMessage());
+                callback.onError("Posting could not be finalized: " + error.getMessage());
+            } else {
+                Logger.i(TAG, "Posted " + doc.type + ": " + doc.docId);
+                callback.onSuccess(doc.postingId);
             }
         });
     }

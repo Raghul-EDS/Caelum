@@ -104,6 +104,7 @@ public class StockWatchManager {
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 latestStock.clear();
                 for (DataSnapshot ds : snapshot.getChildren()) {
+                    if ("__pendingPostingLocks".equals(ds.getKey())) continue;
                     Stock stock = ds.getValue(Stock.class);
                     if (stock != null) {
                         latestStock.put(ds.getKey(), stock);

@@ -2,6 +2,7 @@ package com.rseeliyur.caelum.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.autofill.AutofillManager;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
@@ -25,6 +26,7 @@ import com.rseeliyur.caelum.ui.superadmin.SuperAdminActivity;
 import com.rseeliyur.caelum.util.FirebasePaths;
 import com.rseeliyur.caelum.util.FirebaseUtil;
 import com.rseeliyur.caelum.util.FormatUtil;
+import com.rseeliyur.caelum.util.AppUpdateManager;
 import com.rseeliyur.caelum.util.SessionManager;
 import com.rseeliyur.caelum.util.ShiftSessionStore;
 import com.rseeliyur.caelum.util.TotpUtil;
@@ -51,6 +53,7 @@ public class LoginActivity extends AppCompatActivity {
 
         mAuth = FirebaseAuth.getInstance();
         userRepository = new UserRepository();
+        AppUpdateManager.promptIfAvailable(this);
 
         binding.btnLogin.setOnClickListener(v -> loginUser());
         binding.btnForgotPassword.setOnClickListener(v -> showForgotPasswordDialog());
@@ -131,6 +134,8 @@ public class LoginActivity extends AppCompatActivity {
         mAuth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful() && mAuth.getCurrentUser() != null) {
+                        AutofillManager autofillManager = getSystemService(AutofillManager.class);
+                        if (autofillManager != null) autofillManager.commit();
                         resolveUserSession(mAuth.getCurrentUser());
                     } else {
                         setLoading(false);

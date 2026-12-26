@@ -22,6 +22,7 @@ import com.google.firebase.auth.FirebaseUser;
 import com.rseeliyur.caelum.databinding.ActivityMainBinding;
 import com.rseeliyur.caelum.ui.auth.LoginActivity;
 import com.rseeliyur.caelum.util.AccessControl;
+import com.rseeliyur.caelum.util.AppUpdateManager;
 import com.rseeliyur.caelum.util.Logger;
 import com.rseeliyur.caelum.util.NavTransitionAnimator;
 import com.rseeliyur.caelum.util.SessionManager;
@@ -96,6 +97,7 @@ public class MainActivity extends AppCompatActivity {
 
         updateNavHeader();
         checkPermissions();
+        AppUpdateManager.promptIfAvailable(this);
     }
 
     private void checkPermissions() {

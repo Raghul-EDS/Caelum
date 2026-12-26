@@ -74,6 +74,7 @@ public class ItemRepository {
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 Map<String, Stock> map = new HashMap<>();
                 for (DataSnapshot ds : snapshot.getChildren()) {
+                    if ("__pendingPostingLocks".equals(ds.getKey())) continue;
                     Stock s = ds.getValue(Stock.class);
                     if (s != null) {
                         map.put(ds.getKey(), s);

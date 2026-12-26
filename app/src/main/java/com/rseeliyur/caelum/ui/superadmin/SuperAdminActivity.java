@@ -15,6 +15,7 @@ import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.ActivitySuperAdminBinding;
 import com.rseeliyur.caelum.ui.auth.LoginActivity;
 import com.rseeliyur.caelum.util.NavTransitionAnimator;
+import com.rseeliyur.caelum.util.AppUpdateManager;
 import com.rseeliyur.caelum.util.SessionManager;
 
 public class SuperAdminActivity extends AppCompatActivity {
@@ -28,6 +29,7 @@ public class SuperAdminActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivitySuperAdminBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        AppUpdateManager.promptIfAvailable(this);
 
         setSupportActionBar(binding.toolbar);
 

@@ -38,7 +38,7 @@
         },
         "users": {
           "$uid": {
-            ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || auth.uid == $uid || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
+            ".write": "auth != null && (root.child('platform/super_admins').child(auth.uid).exists() || root.child('orgs').child($orgId).child('users').child(auth.uid).child('roleId').val() == 'admin')"
           }
         },
         "login_passes": {

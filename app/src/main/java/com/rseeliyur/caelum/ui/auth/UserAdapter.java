@@ -1,6 +1,7 @@
 package com.rseeliyur.caelum.ui.auth;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
@@ -24,6 +25,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
     private final DatabaseReference usersRef;
     private final OnUserClickListener listener;
     private OnUserQrClickListener qrListener;
+    private OnUserRemoveListener removeListener;
 
     public interface OnUserClickListener {
         void onUserClick(User user);
@@ -33,14 +35,24 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
         void onQrClick(User user);
     }
 
+    public interface OnUserRemoveListener {
+        void onRemove(User user);
+    }
+
     public UserAdapter(DatabaseReference usersRef, OnUserClickListener listener) {
-        this(usersRef, listener, null);
+        this(usersRef, listener, null, null);
     }
 
     public UserAdapter(DatabaseReference usersRef, OnUserClickListener listener, OnUserQrClickListener qrListener) {
+        this(usersRef, listener, qrListener, null);
+    }
+
+    public UserAdapter(DatabaseReference usersRef, OnUserClickListener listener,
+                       OnUserQrClickListener qrListener, OnUserRemoveListener removeListener) {
         this.usersRef = usersRef;
         this.listener = listener;
         this.qrListener = qrListener;
+        this.removeListener = removeListener;
     }
 
     public void setUsers(List<User> users) {
@@ -93,6 +105,10 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
             binding.btnUserQr.setOnClickListener(v -> {
                 if (qrListener != null) qrListener.onQrClick(user);
             });
+            binding.btnRemoveUser.setOnClickListener(v -> {
+                if (removeListener != null) removeListener.onRemove(user);
+            });
+            binding.btnRemoveUser.setVisibility(removeListener != null ? View.VISIBLE : View.GONE);
 
             if (user.photoUrl != null && !user.photoUrl.isEmpty()) {
                 binding.ivUserPhoto.setPadding(0, 0, 0, 0);

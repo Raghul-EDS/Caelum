@@ -211,6 +211,7 @@ public class DashboardViewModel extends ViewModel {
                 public void onDataChange(@NonNull DataSnapshot snapshot) {
                     stockMap.clear();
                     for (DataSnapshot ds : snapshot.getChildren()) {
+                        if ("__pendingPostingLocks".equals(ds.getKey())) continue;
                         Stock s = ds.getValue(Stock.class);
                         if (s != null) stockMap.put(ds.getKey(), s);
                     }

@@ -162,7 +162,8 @@ public class SyncQueueManager {
                             flushSequential(queue, index + 1, okCount + 1, failCount);
                         });
                     } else {
-                        flushSequential(queue, index + 1, okCount, failCount + 1);
+                        ioExecutor.execute(() ->
+                                flushSequential(queue, index + 1, okCount, failCount + 1));
                     }
                 }
             }));
