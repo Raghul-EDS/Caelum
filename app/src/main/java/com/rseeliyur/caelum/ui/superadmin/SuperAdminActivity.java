@@ -14,6 +14,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.rseeliyur.caelum.R;
 import com.rseeliyur.caelum.databinding.ActivitySuperAdminBinding;
 import com.rseeliyur.caelum.ui.auth.LoginActivity;
+import com.rseeliyur.caelum.util.NavTransitionAnimator;
 import com.rseeliyur.caelum.util.SessionManager;
 
 public class SuperAdminActivity extends AppCompatActivity {
@@ -35,6 +36,7 @@ public class SuperAdminActivity extends AppCompatActivity {
 
         if (navHostFragment != null) {
             navController = navHostFragment.getNavController();
+            NavTransitionAnimator.attach(navController, navHostFragment);
 
             appBarConfiguration = new AppBarConfiguration.Builder(
                     R.id.superAdminDashboardFragment, R.id.orgListFragment, R.id.appControlFragment)

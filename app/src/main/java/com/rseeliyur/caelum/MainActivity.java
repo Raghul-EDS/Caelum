@@ -23,6 +23,7 @@ import com.rseeliyur.caelum.databinding.ActivityMainBinding;
 import com.rseeliyur.caelum.ui.auth.LoginActivity;
 import com.rseeliyur.caelum.util.AccessControl;
 import com.rseeliyur.caelum.util.Logger;
+import com.rseeliyur.caelum.util.NavTransitionAnimator;
 import com.rseeliyur.caelum.util.SessionManager;
 
 public class MainActivity extends AppCompatActivity {
@@ -44,6 +45,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (navHostFragment != null) {
             navController = navHostFragment.getNavController();
+            NavTransitionAnimator.attach(navController, navHostFragment);
 
             appBarConfiguration = new AppBarConfiguration.Builder(
                     R.id.dashboardFragment,
